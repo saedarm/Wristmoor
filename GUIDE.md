@@ -23,10 +23,33 @@ Every key can be changed in the menu under Controls.
 | Quick slots | 5 and 6 | LB + X, LB + B |
 | Unheld, when the meter is full | T | Select |
 | Dig | B | LB + LT |
+| Your people's power | Y | LB + A |
+| Sneak | N | LB + R3 |
 | Call the hand to ride | H | LB + Y |
 | Menu | Tab, I or Esc | Start |
 
 On a phone, the left side of the screen steers, the right side looks, and everything else has a button.
+
+## Peoples
+
+You choose once, after the crash. A save from before this existed can choose in the menu, under You.
+
+| People | Always | Power |
+|---|---|---|
+| Ordinary | One extra skill point, 10% more embers | Heal 40% and refill stamina |
+| Ashling | 8% skill damage, 12 will, gives off light | Set everything near you alight |
+| Soaker | 15 health, water doesn't slow or grab you | Three seconds underground, out of reach |
+| Slatekin | 7% less damage taken, 10% stance damage | Can't be interrupted, plus a shield |
+| Mothfolk | Climb and glide for a third of the stamina, no fall damage, 12 less health | Launch straight up |
+| Knucklekin | 7% weapon damage, cheaper blocking | Hands hold everything near you |
+| Hollowed | The dead notice you later, 10% backstab damage, 10 less health | They think you're one of them |
+| Stilter | Run 12% faster, reach further | Everything near you runs away |
+
+## Towns
+
+Clear out a town and its people come back. Their quests are marked in your journal, and every one you finish gets another house mended. Pick locks with throwing nails: stop the pin inside the gap, three times. To steal from a box somebody owns, sneak first.
+
+Resting at a fire skips the dark. Things that walk in the dark are worth 25% more. Rain and fog make you harder to notice.
 
 ## Character builds
 
@@ -55,7 +78,7 @@ Open http://localhost:8000. Opening `index.html` straight from the folder is not
 
 To host it on GitHub Pages, go to Settings, Pages, choose "Deploy from a branch", then `main` and `/ (root)`. Any other static host works too: upload `index.html`, `picture.jpg` and `js/`.
 
-Saves are kept in the browser, so each browser and each address has its own.
+Saves are kept in the browser, so each browser and each address has its own. There are three save slots on the title screen. Settings has a backup you can copy or download, and paste back in anywhere.
 
 ## Add things
 
@@ -63,8 +86,11 @@ The scripts are plain files that share one set of names, loaded in the order lis
 
 - **A spell effect:** add it to `EFF` in `js/magic.js`, with a line in `G.spellText`. What it does goes in `G.harm` if it hurts enemies, or `G.spellAct` if it lands on you.
 - **A potion, tool or scroll:** add it to `CONS` in `js/pack.js`. Add a line to `MAKE` if it can be made, and to `G.goods` if it can be sold.
+- **A town quest:** add it to `SIDE` in `js/towns.js`. The comment above it lists the kinds of step. `by` has to match the name of somebody in `TOWN`.
+- **A hat, gloves, boots or cloak:** add it to `GEAR` in `js/wear.js`, then its shape in `Rig.prototype.look`.
+- **A people:** add it to `PEOPLE` in `js/wear.js`.
 - **A meeting on the road:** add a function to `G.MEET` in `js/beasts.js`. It joins the random pool by itself.
-- **An enemy:** add it to `DEF` in `js/actors.js`, then to `G.pickType` so it turns up.
+- **An enemy:** add it to `DEF` in `js/actors.js`, then to a region's `foes` list so it turns up. `js/foes.js` has examples.
 - **A skill:** add it to `SK` in `js/builds.js`. If it's an active one, it also needs an entry in `ACT`.
 
 Run `node test/play.js` after any change. The README says how to set it up.

@@ -27,7 +27,7 @@ const FOG = new THREE.Color('#142a2c');
 const shared = G.shared = {
   uTime: { value: 0 }, uFog: { value: FOG }, uMoonDir: { value: new THREE.Vector3(-.35, .5, .8).normalize() },
   uPx: { value: .0015 }, uLights: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, 1)) },
-  uLightP: { value: new Float32Array(8) }, uHero: { value: new THREE.Vector3() }, uFogD: { value: .0125 }, uSlate: { value: new THREE.Color(.17, .27, .31) }
+  uLightP: { value: new Float32Array(8) }, uHero: { value: new THREE.Vector3() }, uFogD: { value: .0125 }, uSlate: { value: new THREE.Color(.17, .27, .31) }, uMoonK: { value: 1 }
 };
 const VERT = `
 attribute float heat; varying float vHeat; varying vec3 vP,vN,vW,vWN; varying float vS;
@@ -45,7 +45,7 @@ void main(){
 const FRAG = `
 precision highp float;
 varying float vHeat; varying vec3 vP,vN,vW,vWN; varying float vS;
-uniform float uTime,uPx,uMono,uFlash,uFade,uGlow,uCold,uFogD,uGround,uFine; uniform vec3 uFog,uMoonDir,uHero,uSlate;
+uniform float uTime,uPx,uMono,uFlash,uFade,uGlow,uCold,uFogD,uGround,uFine; uniform vec3 uFog,uMoonDir,uHero,uSlate,uDye; uniform float uMoonK;
 uniform vec4 uLights[8]; uniform float uLightP[8];
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 vec2 h22(vec2 p){ float n=h21(p); return vec2(n,h21(p+n+7.1)); }
@@ -65,8 +65,8 @@ void main(){
   if(uGround<.5 && a.y<=max(a.x,a.z)) uv.y*=.55;
   float want=uFine/(max(d,1.)*uPx*4.6);
   float l=clamp(log2(want),-1.5,6.); float lf=floor(l), k=smoothstep(.15,.85,l-lf); float s0=exp2(lf);
-  vec3 n=normalize(vWN), v=normalize(cameraPosition-vW);
-  float moon=max(dot(n,uMoonDir),0.), rim=pow(1.-max(dot(n,v),0.),3.);
+  vec3 n=normalize(vWN), v=normalize(cameraPosition-vW); if(dot(n,v)<0.) n=-n;
+  float moon=max(dot(n,uMoonDir),0.)*uMoonK, rim=pow(1.-max(dot(n,v),0.),3.);
   float hot=0.;
   for(int i=0;i<8;i++){ vec3 q=uLights[i].xyz-vW; float r=length(q); float at=max(0.,1.-r/uLights[i].w); hot+=uLightP[i]*at*at*(.35+.65*max(dot(n,q/max(r,.01)),0.)); }
   float hero=max(0.,1.-length(uHero-vW)/11.); hero*=hero*(.4+.6*max(dot(n,normalize(uHero-vW)),0.));
@@ -83,9 +83,9 @@ void main(){
   vec3 deep=vec3(.36,.07,.045), red=vec3(.84,.17,.09), ora=vec3(1.,.38,.15), yel=vec3(1.,.76,.36);
   float t=clamp(heat+hot*.7,0.,2.);
   vec3 ember=t<.5? mix(deep,red,t*2.) : t<1.1? mix(red,ora,(t-.5)/.6) : mix(ora,yel,clamp((t-1.1)/.6,0.,1.));
-  vec3 slate=mix(uSlate,vec3(.62,.72,.72),uMono);
+  vec3 slate=mix(uSlate,vec3(.62,.72,.72)*uDye,uMono);
   vec3 c=vec3(.014,.015,.022)+vec3(.02,.045,.05)*(moon*.6+rim*.8);
-  c+=wet*vec3(.004,.03,.03); c+=ember*(heat>.4?min((heat-.4)*.62,.62):0.)+vec3(.12,.02,.01)*min(hot,1.2)*(1.-uMono)+uMono*vec3(.2,.235,.235)*(.55+moon*.9+hero*.8+rim*1.6);
+  c+=wet*vec3(.004,.03,.03); c+=ember*(heat>.4?min((heat-.4)*.62,.62):0.)+vec3(.12,.02,.01)*min(hot,1.2)*(1.-uMono)+uMono*vec3(.2,.235,.235)*uDye*(.55+moon*.9+hero*.8+rim*1.6);
   c=mix(c,slate*(.75+.5*moon+hero*.5),B*.9);
   c=mix(c,ember*(1.+heat*.25),A);
   c=mix(c,vec3(1.,.86,.66),uFlash);
@@ -97,7 +97,7 @@ G.mat = (o = {}) => new THREE.ShaderMaterial({
   vertexShader: VERT, fragmentShader: FRAG, side: o.double ? THREE.DoubleSide : THREE.FrontSide,
   uniforms: {
     ...shared, uMono: { value: o.mono || 0 }, uFlash: { value: 0 }, uFade: { value: 0 }, uGlow: { value: o.glow ?? 1 },
-    uCold: { value: o.cold ?? 1 }, uSway: { value: o.sway || 0 }, uGround: { value: o.ground ? 1 : 0 }, uFine: { value: o.fine || 1 }
+    uCold: { value: o.cold ?? 1 }, uSway: { value: o.sway || 0 }, uGround: { value: o.ground ? 1 : 0 }, uFine: { value: o.fine || 1 }, uDye: { value: new THREE.Color(1, 1, 1) }
   }
 });
 
@@ -235,7 +235,7 @@ const S = G.snd = {
 
 // ---------- input: keyboard + mouse, gamepad, touch ----------
 const I = G.input = { k: {}, hit: {}, mx: 0, my: 0, lookX: 0, lookY: 0, sens: 1, touch: matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches, pad: false, tm: { x: 0, y: 0 } };
-const MAP = { KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', Space: 'roll', ShiftLeft: 'run', ShiftRight: 'run', KeyF: 'heavy', KeyR: 'drink', KeyE: 'use', KeyQ: 'lock', KeyG: 'throw', Digit1: 's1', Digit2: 's2', Digit3: 's3', Digit4: 's4', KeyT: 'free', KeyB: 'dig', Digit5: 'q1', Digit6: 'q2', KeyV: 'art', KeyZ: 'jump', KeyH: 'ride', Enter: 'skip', KeyC: 'block', KeyX: 'swap', Tab: 'menu', KeyI: 'menu', Escape: 'menu', KeyJ: 'light', KeyK: 'heavy', ArrowLeft: 'tl', ArrowRight: 'tr', ArrowUp: 'tu', ArrowDown: 'td' };
+const MAP = { KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', Space: 'roll', ShiftLeft: 'run', ShiftRight: 'run', KeyF: 'heavy', KeyR: 'drink', KeyE: 'use', KeyQ: 'lock', KeyG: 'throw', Digit1: 's1', Digit2: 's2', Digit3: 's3', Digit4: 's4', KeyT: 'free', KeyB: 'dig', KeyY: 'power', KeyN: 'crouch', Digit5: 'q1', Digit6: 'q2', KeyV: 'art', KeyZ: 'jump', KeyH: 'ride', Enter: 'skip', KeyC: 'block', KeyX: 'swap', Tab: 'menu', KeyI: 'menu', Escape: 'menu', KeyJ: 'light', KeyK: 'heavy', ArrowLeft: 'tl', ArrowRight: 'tr', ArrowUp: 'tu', ArrowDown: 'td' };
 I.MAP = MAP; I.press = a => { if (!I.k[a]) I.hit[a] = true; I.k[a] = true; }; I.release = a => { I.k[a] = false; };
 I.take = a => { const v = I.hit[a]; I.hit[a] = false; return v; };
 I.init = (el) => {
@@ -267,7 +267,7 @@ I.poll = dt => {
   let gp = null; try { gp = [...(navigator.getGamepads?.() || [])].find(p => p && p.connected && p.buttons.length > 9); } catch (e) { }
   if (gp) {
     const dz = v => Math.abs(v) < .18 ? 0 : v; x += dz(gp.axes[0]); y -= dz(gp.axes[1]); I.lookX += dz(gp.axes[2]) * dt * 3.1 * I.sens; I.lookY += dz(gp.axes[3]) * dt * 2 * I.sens;
-    I.pb = I.pb || []; gp.buttons.forEach((b, i) => { let a = i === 1 ? 'roll' : i === 0 ? 'use' : i === 2 ? 'drink' : i === 3 ? 'swap' : i === 4 ? 'block' : PB[i]; if (i === 10) a = 'jump'; if (i === 5 && I.k.block) a = 'art'; if (i === 3 && I.k.block) a = 'ride'; if (i === 2 && I.k.block) a = 'q1'; if (i === 1 && I.k.block) a = 'q2'; if (i === 6 && I.k.block) a = 'dig'; if (!a) return; if (b.pressed && !I.pb[i]) { I.pad = true; I.press(a); } else if (!b.pressed && I.pb[i]) I.release(a); I.pb[i] = b.pressed; });
+    I.pb = I.pb || []; gp.buttons.forEach((b, i) => { let a = i === 1 ? 'roll' : i === 0 ? 'use' : i === 2 ? 'drink' : i === 3 ? 'swap' : i === 4 ? 'block' : PB[i]; if (i === 10) a = 'jump'; if (i === 5 && I.k.block) a = 'art'; if (i === 3 && I.k.block) a = 'ride'; if (i === 2 && I.k.block) a = 'q1'; if (i === 1 && I.k.block) a = 'q2'; if (i === 6 && I.k.block) a = 'dig'; if (i === 0 && I.k.block) a = 'power'; if (i === 11 && I.k.block) a = 'crouch'; if (!a) return; if (b.pressed && !I.pb[i]) { I.pad = true; I.press(a); } else if (!b.pressed && I.pb[i]) I.release(a); I.pb[i] = b.pressed; });
     if (gp.buttons[1]?.pressed) I.running = true;
   }
   const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } I.x = x; I.y = y;

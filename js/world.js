@@ -18,6 +18,7 @@ W.reset = () => {
   });
   if (G.save?.camp) W.pitch(); const at = (id, type, t, d, r) => { const a = a0 + dir * t, q = { id, type, x: Math.sin(a) * d, z: Math.cos(a) * d, r }; W.special.push(q); return q; }; at('well', 'well', 4.9, 84, 9); at('ferry', 'ferry', 2.65, 128, 10); { const q = at('roost0', 'roost', -.75, 96, 8); q.name = 'The First Roost'; }
   for (const [k, t, d] of [['iris', 1.15, 172], ['odd', 3.25, 215], ['tally', 5.5, 150]]) { const q = at('story:' + k, 'story', t, d, 8); if (k !== 'tally') for (let i = 0; i < 3; i++) { const b = a0 + i * 2.09 + t; W.special.push({ id: `spot:${k}:${i}`, type: 'spot', x: q.x + Math.sin(b) * 58, z: q.z + Math.cos(b) * 58, r: 7 }); } }
+  W.placeTowns();
 };
 // ---------- regions: big patches of land with their own shape, light and dead ----------
 const REG = G.REG = {
@@ -42,9 +43,9 @@ W.cell = (cx, cz) => {
   const k = cx + ',' + cz; let p = W.cells.get(k); if (p !== undefined) return p;
   const x = (cx + .5 + (hash(cx, cz, 1) - .5) * .5) * CELL, z = (cz + .5 + (hash(cx, cz, 2) - .5) * .5) * CELL;
   const r2 = hash(cx, cz, 7), lattice = (((cx + 2 * cz) % 4) + 4) % 4 === 0, r = hash(cx, cz, 3);
-  let type = lattice ? 'fire' : r < .28 ? 'nest' : r < .46 ? 'ruin' : r < .66 ? 'hollow' : r < .83 ? 'lost' : r < .94 ? 'elite' : null; if (type !== 'fire' && type !== 'lost' && type !== 'hollow') { if (r2 < .19) type = 'roost'; else if (r2 > .79) type = 'camp'; else if ((((cx + 2 * cz) % 4) + 4) % 4 === 2 && r2 < .5) type = 'fire'; }
-  if (type && W.special.some(s => s.id !== 'camp' && dist2(s.x, s.z, x, z) < (s.type === 'fire' ? 40 : s.type === 'spot' ? 24 : s.type === 'story' || s.type === 'well' || s.type === 'ferry' || s.type === 'roost' ? 32 : 62))) type = null;
-  p = type ? { id: type + k, type, x, z, cx, cz, r: type === 'nest' || type === 'camp' ? 12 : type === 'elite' || type === 'hollow' ? 12 : 9, name: FN1[hash(cx, cz, 4) * FN1.length | 0] + ' ' + FN2[hash(cx, cz, 5) * FN2.length | 0] } : null;
+  let type = lattice ? 'fire' : r < .28 ? 'nest' : r < .46 ? 'ruin' : r < .66 ? 'hollow' : r < .83 ? 'lost' : r < .94 ? 'elite' : null; if (type !== 'fire' && type !== 'lost' && type !== 'hollow') { if (r2 < .19) type = 'roost'; else if (r2 > .79) type = 'camp'; else if (type === null || r > .36 && r < .46 || type === 'elite' && r > .9) type = 'farm'; else if ((((cx + 2 * cz) % 4) + 4) % 4 === 2 && r2 < .5) type = 'fire'; }
+  if (type && W.special.some(s => s.id !== 'camp' && dist2(s.x, s.z, x, z) < (s.type === 'fire' ? 40 : s.type === 'town' ? 80 : s.type === 'side' ? 28 : s.type === 'spot' ? 24 : s.type === 'story' || s.type === 'well' || s.type === 'ferry' || s.type === 'roost' ? 32 : 62))) type = null;
+  p = type ? { id: type + k, type, x, z, cx, cz, r: type === 'nest' || type === 'camp' ? 12 : type === 'farm' ? 13 : type === 'elite' || type === 'hollow' ? 12 : 9, name: FN1[hash(cx, cz, 4) * FN1.length | 0] + ' ' + FN2[hash(cx, cz, 5) * FN2.length | 0] } : null;
   if (p && type === 'fire') p.npc = hash(cx, cz, 6) < .6;
   W.cells.set(k, p); return p;
 };
@@ -204,7 +205,7 @@ W.collide = (o, r, min = 0) => { // push a circle out of trees, rocks and props
   if (G.dun) return G.dun.collide(o, r, min);
   const cx = Math.floor(o.x / CH), cz = Math.floor(o.z / CH);
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = W.chunks.get((cx + i) + ',' + (cz + j)); if (c) for (const k of c.col) if (k.r >= min) push(o, r, k); }
-  for (const p of W.live.values()) for (const k of p.col) if (k.r >= min) push(o, r, k);
+  for (const p of W.live.values()) for (const k of p.col) if (k.r >= min) push(o, r, k); if (!min) W.boxes(o, r);
 };
 function push(o, r, k) { const dx = o.x - k.x, dz = o.z - k.z, m = r + k.r, d = dx * dx + dz * dz; if (d < m * m && d > 1e-6) { const s = m / Math.sqrt(d); o.x = k.x + dx * s; o.z = k.z + dz * s; } }
 W.show = v => { for (const k in W.pool) W.pool[k].visible = v; for (const c of W.chunks.values()) c.mesh.visible = v; W.sky.visible = W.moon.visible = v; };

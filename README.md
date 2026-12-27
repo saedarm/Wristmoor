@@ -4,7 +4,13 @@ A third-person souls-like that runs in the browser, built from one picture (`pic
 
 You crashed in a wood where the trees are hands, and three of them are holding down the moon. Make them let go, then get back to the wreck.
 
-- Four regions, each with its own ground, hazards, undead and music
+- Eight peoples to play as, each with a power of their own. Build, height, hair, face, skin and a name
+- Hats, coats, gloves, boots and cloaks, all of which show on you and take any of 12 dyes
+- Four burned towns with houses you can walk into, 16 people who live there, and 13 quests with choices. Do things for a town and it gets rebuilt
+- Burned farms, hermits, locked boxes, and five people you keep meeting on the road
+- Four notebooks, 24 pages, that say what happened here. Find them all and there's another way to deal with the last boss
+- Weather, a dark that comes and goes, and sneaking
+- Four regions, each with its own ground, hazards, undead and music. 21 kinds of enemy, and something enormous walking round each town
 - Hollows: dungeons inside the great trees, with keys, traps, shortcuts, a hidden room and a boss. The Well goes down for as long as you can
 - Builds: three skill trees, 9 active skills, 18 destinies, 9 weapons with their own combos, running attacks and arts
 - Random loot in four rarities, sets, and nine one-of-a-kind weapons
@@ -43,6 +49,10 @@ Then open http://localhost:8000. Needs WebGL 2 and an internet connection for th
 - `js/magic.js`: spell effects and spellmaking
 - `js/pack.js`: consumables, recipes, camps, starting weapons
 - `js/beasts.js`: birds, the Hound, bandits, meetings, Charon and Hades
+- `js/wear.js`: peoples, powers, looks, clothes, dyes
+- `js/sky.js`: the dark, weather, ambient sound, sneaking, locks, backups
+- `js/foes.js`: newer enemies and the four big ones
+- `js/towns.js`: towns, farms, townspeople, quests, notebooks, travellers
 - `js/loot.js`: items, sets, named weapons, weapon arts
 - `js/people.js`: home fire, stories, the other pilot, events, opening, endings
 - `js/climb.js`: climbing and gliding
@@ -56,4 +66,4 @@ Then open http://localhost:8000. Needs WebGL 2 and an internet connection for th
     npm i playwright three@0.160.0 && npx playwright install chromium
     node test/play.js
 
-A bot fights every enemy and boss, tries each build and skill, walks every hollow layout and loads old saves.
+A bot fights every enemy and boss, tries each build, skill, people and piece of clothing, finishes every town quest with every ending, walks every hollow layout and loads old saves.
