@@ -21,6 +21,8 @@ You crashed in a wood where the trees are hands, and three of them are holding d
 - Bandit camps with prisoners, tolls, thieves, duels, dice games, falling stars, ambushes, a peddler, a walking giant, a red moon, and a hand to ride
 - Three longer stories with choices, and four endings
 
+Controls, character builds, hosting, and how to add things are in [GUIDE.md](GUIDE.md).
+
 ## Run it
 
 Any static file server works:
