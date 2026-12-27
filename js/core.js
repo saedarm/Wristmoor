@@ -57,6 +57,10 @@ float dots(vec2 uv,float dens){
 }
 void main(){
   float d=length(cameraPosition-vW);
+  if(uGround<.5&&uMono<.4){ // open a hole in anything between the camera and the player
+    vec3 ab=uHero-vec3(0.,.7,0.)-cameraPosition; float q=dot(vW-cameraPosition,ab)/dot(ab,ab);
+    if(q>-.1&&q<.84){ float e=length(vW-cameraPosition-ab*q), r=mix(.5,1.35,clamp(q*1.3,0.,1.)); if(h21(floor(gl_FragCoord.xy*.5))>smoothstep(r*.6,r,e)) discard; }
+  }
   vec3 a=abs(vN); vec2 uv= a.y>max(a.x,a.z)? vP.xz : (a.x>a.z? vP.zy : vP.xy);
   if(uGround<.5 && a.y<=max(a.x,a.z)) uv.y*=.55;
   float want=uFine/(max(d,1.)*uPx*4.6);

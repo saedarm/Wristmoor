@@ -9,6 +9,7 @@ You crashed in a wood where the trees are hands, and three of them are holding d
 - Builds: three skill trees, 9 active skills, 18 destinies, 9 weapons with their own combos, running attacks and arts
 - Random loot in four rarities, sets, and nine one-of-a-kind weapons
 - A home fire that fills with the people you free: a smith, a merchant, a mapmaker and a brewer
+- Climb trees, cliffs and the walking giant, and glide back down. Go anywhere in any order, including straight to the last boss
 - The other pilot, who hunts you across the run
 - Ambushes, a peddler, a walking giant, a red moon, and a hand to ride
 - Three longer stories with choices, and four endings
@@ -31,6 +32,7 @@ Then open http://localhost:8000. Needs WebGL 2 and an internet connection for th
 - `js/dungeon.js`: hollows and the Well
 - `js/loot.js`: items, sets, named weapons, weapon arts
 - `js/people.js`: home fire, stories, the other pilot, events, opening, endings
+- `js/climb.js`: climbing and gliding
 - `js/music.js`: region and boss music
 - `js/game.js`: saves, quests, bosses, camera, main loop
 - `js/ui.js`: HUD, menus, dialogue

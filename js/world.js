@@ -57,7 +57,7 @@ W.find = id => id.startsWith('well:') ? G.wellPoi(+id.slice(5)) : W.special.find
 const raw = (x, z) => {
   const b = noise(x / 74, z / 74, 20), m = noise(x / 29, z / 29, 21), h = b * 15 + m * 4.5 + noise(x / 10, z / 10, 22) * .8 - 9, r = W.region(x, z); if (r.k === 'wood' || r.w <= 0) return h; let t = h;
   if (r.k === 'bog') t = BOG + Math.max(0, m - .44) * 7 + Math.max(0, b - .6) * 5;
-  if (r.k === 'slate') { const q = 1 - Math.abs(noise(x / 48, z / 48, 23) * 2 - 1); t = h * 1.1 + q * q * 17 - 3; }
+  if (r.k === 'slate') { const q = 1 - Math.abs(noise(x / 48, z / 48, 23) * 2 - 1); t = h * 1.1 + q * q * 17 - 3; const u = t / 7.5, f = Math.floor(u); t = lerp(t, (f + smooth((u - f - .5) / .5)) * 7.5, .85); }
   if (r.k === 'coral') { const q = (b * 15 + m * 6) / 4.2, f = Math.floor(q); t = (f + smooth((q - f - .7) / .3)) * 4.2 - 9; }
   return lerp(h, t, r.w);
 };
@@ -101,7 +101,8 @@ function buildTree(s, lo, big) {
   if (!lo) for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + r(), l = R * (1.8 + r()); g.tube([0, .3, .6, 1].map(f => V(Math.cos(a) * (R * .9 + l * f), .9 * (1 - f) ** 2 - .35 * f, Math.sin(a) * (R * .9 + l * f))), f => R * .34 * (1 - f * .85), f => .22, 5); }
   const n = big ? 12 : 7 + r() * 3 | 0;
   for (let i = 0; i < n; i++) { const a = i / n * TAU + r() * .5, up = i % 3 === 0 ? 1.3 + r() : .12 + r() * .6; finger(g, V(Math.cos(a) * R * .55, H * (.74 + r() * .22), Math.sin(a) * R * .55), V(Math.cos(a), up, Math.sin(a)), (big ? 9 : 6) + r() * 3.4, R * (.25 + r() * .08), lo); }
-  for (let i = 0; i < 3; i++) finger(g, V((r() - .5) * R, H - .6, (r() - .5) * R), V((r() - .5) * .5, 1, (r() - .5) * .5), (big ? 8 : 5) + r() * 3, R * .26, lo);
+  g.tube([V(0, H - .62, 0), V(0, H - .56, 0), V(0, H - .52, 0)], f => R * (1.32 - f * 1.3), () => .3, lo ? 7 : 16); // the palm, flat enough to stand on
+  for (let i = 0; i < 3; i++) finger(g, V(Math.cos(i * 2.1 + s * 9) * R * .95, H - .6, Math.sin(i * 2.1 + s * 9) * R * .95), V(Math.cos(i * 2.1 + s * 9) * .35 + (r() - .5) * .3, 1, Math.sin(i * 2.1 + s * 9) * .35 + (r() - .5) * .3), (big ? 8 : 5) + r() * 3, R * .26, lo);
   const heads = big ? 0 : 2 + r() * 3 | 0;
   for (let i = 0; i < heads; i++) { const a = r() * TAU, hr = R * (.62 + r() * .2); addHead(g, G.xf(Math.sin(a) * R * 1.12, H * (.6 + r() * .28), Math.cos(a) * R * 1.12, .25, a, 0), hr, ['eyes', 'mouth', 'three'][r() * 3 | 0], lo); }
   return g.done();
@@ -149,7 +150,7 @@ W.init = scene => {
 };
 
 W.chunk = (cx, cz) => {
-  const N = 16, c = { cx, cz, x: cx * CH, z: cz * CH, items: [], col: [], spawns: [], vents: [], reg: W.region(cx * CH + CH / 2, cz * CH + CH / 2).k }, near = W.near(c.x + CH / 2, c.z + CH / 2);
+  const N = 20, c = { cx, cz, x: cx * CH, z: cz * CH, items: [], col: [], spawns: [], vents: [], reg: W.region(cx * CH + CH / 2, cz * CH + CH / 2).k }, near = W.near(c.x + CH / 2, c.z + CH / 2);
   const g = new THREE.BufferGeometry(), P = [], H = [], Ix = [];
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
     const x = c.x + i / N * CH, z = c.z + j / N * CH; P.push(x, W.h(x, z, near), z);
@@ -192,7 +193,7 @@ W.update = (px, pz, all) => {
     for (let i = -VIEW; i <= VIEW; i++) for (let j = -VIEW; j <= VIEW; j++) if (i * i + j * j <= VIEW * VIEW + 2) need.push([i * i + j * j, cx + i, cz + j]);
     need.sort((a, b) => a[0] - b[0]); const keep = new Set(need.map(n => n[1] + ',' + n[2]));
     for (const [k, c] of W.chunks) if (!keep.has(k)) { G.scene.remove(c.mesh); c.mesh.geometry.dispose(); W.chunks.delete(k); }
-    for (const [, x, z] of need) { const k = x + ',' + z; if (W.chunks.has(k)) continue; if (made >= 2 && !all) { W.todo = true; break; } W.chunks.set(k, W.chunk(x, z)); made++; }
+    for (const [, x, z] of need) { const k = x + ',' + z; if (W.chunks.has(k)) continue; if (made >= 1 && !all) { W.todo = true; break; } W.chunks.set(k, W.chunk(x, z)); made++; }
     W.cc = key; W.fill(px, pz);
   }
   if (W.cells.size > 3000) W.cells.clear();
