@@ -30,6 +30,10 @@ Every key can be changed in the menu under Controls.
 
 On a phone, the left side of the screen steers, the right side looks, and everything else has a button.
 
+## Digging
+
+Press dig above ground to drop into the tunnels. Down there, face a wall and hold dig to go through it. Press use anywhere to come back up right above where you're standing.
+
 ## Peoples
 
 You choose once, after the crash. A save from before this existed can choose in the menu, under You.
