@@ -7,25 +7,42 @@ W.special = []; W.cells = new Map(); W.chunks = new Map(); W.live = new Map();
 W.reset = () => {
   for (const c of W.chunks.values()) { G.scene.remove(c.mesh); c.mesh.geometry.dispose(); }
   for (const p of W.live.values()) G.scene.remove(p.g);
-  W.chunks.clear(); W.cells.clear(); W.live.clear(); W.special = []; W.cc = null;
+  W.chunks.clear(); W.sites.clear(); W.cells.clear(); W.live.clear(); W.special = []; W.cc = null;
   const a0 = hash(1, 2, 77) * TAU, dir = hash(3, 1, 77) < .5 ? 1 : -1;
   W.special.push({ id: 'start', type: 'start', x: 0, z: 0, r: 20 });
   G.BOSSES.forEach((b, i) => {
     if (b.home) return; const a = a0 + dir * i * 2.1 + (hash(i, 5, 77) - .5) * .5, d = [215, 350, 500][i], x = Math.sin(a) * d, z = Math.cos(a) * d;
-    W.special.push({ id: 'boss' + i, type: 'boss', boss: i, x, z, r: 27 });
+    W.special.push({ id: 'boss' + i, type: 'boss', boss: i, x, z, r: 27, reg: b.reg });
+    if (i === 0) W.special.push({ id: 'hollow0', type: 'hollow', x: Math.sin(a + dir * .7) * 118, z: Math.cos(a + dir * .7) * 118, r: 12, name: 'The First Hollow' });
     W.special.push({ id: 'bfire' + i, type: 'fire', x: x - Math.sin(a) * 46, z: z - Math.cos(a) * 46, r: 9, name: b.fire });
   });
 };
-W.tier = (x, z) => 1 + Math.hypot(x, z) / 170 + (G.save?.cycle || 0) * 2.2;
+// ---------- regions: big patches of land with their own shape, light and dead ----------
+const REG = G.REG = {
+  wood: { n: 'The Wood', fog: [.078, .165, .173], sl: [.17, .27, .31], den: .0125, foes: [['still', 5], ['hand', 1, 1.15, 3], ['bristle', .4, 1.5, 3], ['hanger', .8, 1.3, 2.6], ['runner', 0, 2, 1.6], ['warden', 0, 2.4, 2]] },
+  coral: { n: 'The Burning Shelf', fog: [.26, .085, .06], sl: [.32, .16, .14], den: .014, foes: [['host', 4], ['runner', 3], ['bristle', 2], ['still', 1], ['warden', 0, 2.8, 1.4]] },
+  bog: { n: 'The Drowned Hands', fog: [.1, .17, .11], sl: [.17, .3, .22], den: .021, foes: [['drowned', 4.5], ['hand', 4], ['bristle', 1.4], ['lamp', .8, 1.8, 1.4]] },
+  slate: { n: 'The Bare Hills', fog: [.13, .19, .27], sl: [.27, .35, .43], den: .0095, foes: [['door', 3.4], ['still', 3], ['lamp', 1.6], ['bristle', 1.4], ['warden', 0, 2.2, 2]] }
+};
+const RK = Object.keys(REG), VS = 290; W.sites = new Map();
+const site = (i, j) => { const k = i * 4099 + j; let s = W.sites.get(k); if (!s) { const home = i === 0 && j === 0; s = { x: home ? 0 : (i + (hash(i, j, 90) - .5) * .7) * VS, z: home ? 0 : (j + (hash(i, j, 91) - .5) * .7) * VS, k: home ? 'wood' : RK[hash(i, j, 92) * 4 | 0] }; W.sites.set(k, s); } return s; };
+W.region = (x, z) => { // nearest region and how far inside it we are (0 at the border, 1 well in)
+  if (G.dun) return { k: G.dun.reg, w: 1 }; const wx = x + (noise(x / 60, z / 60, 93) - .5) * 60, wz = z + (noise(x / 60, z / 60, 94) - .5) * 60, i0 = Math.round(wx / VS), j0 = Math.round(wz / VS); let a = null, d1 = 1e9, d2 = 1e9; const l = [];
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const s = site(i0 + i, j0 + j); l.push([dist2(s.x, s.z, wx, wz), s.k]); } for (const s of W.special) if (s.reg) l.push([dist2(s.x, s.z, wx, wz) - 60, s.reg]);
+  for (const s of l) if (s[0] < d1) { d1 = s[0]; a = s[1]; } for (const s of l) if (s[1] !== a && s[0] < d2) d2 = s[0]; return { k: a, w: smooth((d2 - d1) / 70) };
+};
+const BOG = -3.4;
+W.wet = (x, z) => { if (G.dun) return 0; const r = W.region(x, z); return r.k === 'bog' && r.w > .5 && Math.abs(W.h(x, z) - BOG) < .12 ? 1 : 0; };
+W.tier = (x, z) => G.dun ? G.dun.tier : 1 + Math.hypot(x, z) / 170 + (G.save?.cycle || 0) * 2.2;
 
 const FN1 = ['Low', 'Far', 'Third', 'Quiet', 'Split', 'Cold', 'Widow', 'Long', 'Blind', 'Last', 'Thumb', 'Bent'], FN2 = ['Knuckle', 'Palm', 'Wrist', 'Hollow', 'Hill', 'Reach', 'Lantern', 'Crossing', 'Bank', 'Root', 'Stair', 'Field'];
 W.cell = (cx, cz) => {
   const k = cx + ',' + cz; let p = W.cells.get(k); if (p !== undefined) return p;
   const x = (cx + .5 + (hash(cx, cz, 1) - .5) * .5) * CELL, z = (cz + .5 + (hash(cx, cz, 2) - .5) * .5) * CELL;
   const lattice = (((cx + 2 * cz) % 4) + 4) % 4 === 0, r = hash(cx, cz, 3);
-  let type = lattice ? 'fire' : r < .36 ? 'nest' : r < .62 ? 'ruin' : r < .8 ? 'lost' : r < .92 ? 'elite' : null;
+  let type = lattice ? 'fire' : r < .28 ? 'nest' : r < .46 ? 'ruin' : r < .66 ? 'hollow' : r < .83 ? 'lost' : r < .94 ? 'elite' : null;
   if (type && W.special.some(s => dist2(s.x, s.z, x, z) < (s.type === 'fire' ? 40 : 62))) type = null;
-  p = type ? { id: type + k, type, x, z, cx, cz, r: type === 'nest' ? 13 : type === 'elite' ? 12 : 9, name: FN1[hash(cx, cz, 4) * FN1.length | 0] + ' ' + FN2[hash(cx, cz, 5) * FN2.length | 0] } : null;
+  p = type ? { id: type + k, type, x, z, cx, cz, r: type === 'nest' ? 13 : type === 'elite' || type === 'hollow' ? 12 : 9, name: FN1[hash(cx, cz, 4) * FN1.length | 0] + ' ' + FN2[hash(cx, cz, 5) * FN2.length | 0] } : null;
   if (p && type === 'fire') p.npc = hash(cx, cz, 6) < .6;
   W.cells.set(k, p); return p;
 };
@@ -35,9 +52,15 @@ W.near = (x, z, rad = 1) => {
   for (const s of W.special) if (dist2(s.x, s.z, x, z) < CELL * (rad + 1)) o.push(s); return o;
 };
 W.find = id => W.special.find(s => s.id === id) || (() => { const m = id.match(/^([a-z]+)(-?\d+),(-?\d+)$/); return m ? W.cell(+m[2], +m[3]) : null; })();
-const raw = (x, z) => noise(x / 74, z / 74, 20) * 15 + noise(x / 29, z / 29, 21) * 4.5 + noise(x / 10, z / 10, 22) * .8 - 9;
+const raw = (x, z) => {
+  const b = noise(x / 74, z / 74, 20), m = noise(x / 29, z / 29, 21), h = b * 15 + m * 4.5 + noise(x / 10, z / 10, 22) * .8 - 9, r = W.region(x, z); if (r.k === 'wood' || r.w <= 0) return h; let t = h;
+  if (r.k === 'bog') t = BOG + Math.max(0, m - .44) * 7 + Math.max(0, b - .6) * 5;
+  if (r.k === 'slate') { const q = 1 - Math.abs(noise(x / 48, z / 48, 23) * 2 - 1); t = h * 1.1 + q * q * 17 - 3; }
+  if (r.k === 'coral') { const q = (b * 15 + m * 6) / 4.2, f = Math.floor(q); t = (f + smooth((q - f - .7) / .3)) * 4.2 - 9; }
+  return lerp(h, t, r.w);
+};
 W.h = (x, z, list) => {
-  let h = raw(x, z);
+  if (G.dun) return 0; let h = raw(x, z);
   for (const p of list || W.near(x, z)) { const d = dist2(p.x, p.z, x, z); if (d < p.r * 1.9) h = lerp(p.y ?? (p.y = raw(p.x, p.z)), h, smooth((d - p.r * .85) / (p.r * 1.05))); }
   return h;
 };
@@ -108,26 +131,28 @@ W.init = scene => {
   W.mat = G.mat({}); W.soft = G.mat({ sway: 1 }); W.gmat = G.mat({ ground: 1, cold: 1.9 }); W.grey = G.mat({ mono: 1, double: true });
   W.pool = {}; const mk = (n, geo, mat, max) => { const m = new THREE.InstancedMesh(geo, mat, max); m.frustumCulled = false; m.count = 0; scene.add(m); W.pool[n] = m; };
   for (let i = 0; i < 4; i++) { mk('t' + i, buildTree(.13 + i * .21, false), W.mat, 60); mk('l' + i, buildTree(.13 + i * .21, true), W.mat, 260); }
+  mk('bigcoral', buildCoral(true), W.soft, 260); mk('reed', (() => { const g = new Geo(); finger(g, V(0, -.6, 0), V(.12, 1, .05), 4.2, .2, false, .8); return g.done(); })(), W.mat, 260); mk('slab', (() => { const g = new Geo(), s = new THREE.CylinderGeometry(.35, 1, 5, 5, 4), p = s.attributes.position; for (let i = 0; i < p.count; i++) { const k = .8 + .4 * hash(p.getX(i) * 40, p.getY(i) * 7 + p.getZ(i) * 60, 4); p.setXYZ(i, p.getX(i) * k + p.getY(i) * .1, p.getY(i) + 2, p.getZ(i) * k * .5); } s.computeVertexNormals(); g.add(s, null, .02); return g.done(); })(), W.mat, 260);
   mk('coral', buildCoral(false), W.soft, 500); mk('star', buildStar(), W.soft, 1100); mk('rock', buildRock(), W.mat, 400);
-  W.geo = { fire: buildCoral(true), coral: buildCoral(false), wreck: W.wreck(), big: buildTree(.42, false, true), post: (() => { const g = new Geo(); finger(g, V(0, -1, 0), V(.1, 1, 0), 6, .55, false); return g.done(); })() };
+  W.geo = { head0: (() => { const g = new Geo(); addHead(g, G.xf(0, 0, 0), .8, 'eyes'); return g.done(); })(), head1: (() => { const g = new Geo(); addHead(g, G.xf(0, 0, 0), .8, 'mouth'); return g.done(); })(), head2: (() => { const g = new Geo(); addHead(g, G.xf(0, 0, 0), .8, 'three'); return g.done(); })(),
+    hole: (() => { const g = new Geo(); g.add(new THREE.CircleGeometry(1, 20), G.xf(0, 1.5, .1, 0, 0, 0, 1.25, 1.9, 1), 0); g.add(new THREE.TorusGeometry(1, .13, 7, 26), G.xf(0, 1.5, .1, 0, 0, 0, 1.3, 1.95, 1.4), 1.25); for (let i = 0; i < 11; i++) { const a = i / 10 * Math.PI; g.add(new THREE.ConeGeometry(.09, .55, 5), G.xf(Math.cos(a) * 1.12, 1.5 + Math.sin(a) * 1.7, .2, 0, 0, a + Math.PI / 2, 1), 1); } return g.done(); })(), fire: buildCoral(true), coral: buildCoral(false), wreck: W.wreck(), big: buildTree(.42, false, true), post: (() => { const g = new Geo(); finger(g, V(0, -1, 0), V(.1, 1, 0), 6, .55, false); return g.done(); })() };
   // sky and moon
   W.sky = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 16), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, uniforms: { m: shared.uMoonDir, red: { value: 0 } }, vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 d;uniform vec3 m;uniform float red;float h(vec3 p){return fract(sin(dot(p,vec3(12.98,78.23,37.7)))*43758.5);}
+    side: THREE.BackSide, depthWrite: false, uniforms: { m: shared.uMoonDir, red: { value: 0 }, tint: { value: new THREE.Vector3(1, 1, 1) } }, vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `varying vec3 d;uniform vec3 m,tint;uniform float red;float h(vec3 p){return fract(sin(dot(p,vec3(12.98,78.23,37.7)))*43758.5);}
     void main(){vec3 n=normalize(d);float y=clamp(n.y,0.,1.);vec3 c=mix(vec3(.05,.102,.108),vec3(.068,.125,.125),smoothstep(0.,.2,y));c=mix(c,vec3(.035,.07,.078),smoothstep(.2,.9,y));
-    float g=max(dot(n,normalize(m)),0.);c+=vec3(.2,.2,.1)*pow(g,26.)+vec3(.06,.08,.05)*pow(g,5.);c=mix(c,c*vec3(2.,.55,.45),red);
+    c*=tint;float g=max(dot(n,normalize(m)),0.);c+=vec3(.2,.2,.1)*pow(g,26.)+vec3(.06,.08,.05)*pow(g,5.);c=mix(c,c*vec3(2.,.55,.45),red);
     vec3 q=n*150.;vec3 f=floor(q);float s=step(.9965,h(f))*(1.-smoothstep(.1,.42,length(fract(q)-.5)))*y;c+=s*vec3(.5,.55,.45);gl_FragColor=vec4(c,1.);}`
   })); W.sky.renderOrder = -2; W.sky.frustumCulled = false; scene.add(W.sky);
   const tx = new THREE.TextureLoader().load(window.MOON_SRC); W.moon = new THREE.Mesh(new THREE.PlaneGeometry(82, 82), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, fog: false, color: 0xc9c0ae })); W.moon.renderOrder = -1; W.moon.frustumCulled = false; scene.add(W.moon);
 };
 
 W.chunk = (cx, cz) => {
-  const N = 16, c = { cx, cz, x: cx * CH, z: cz * CH, items: [], col: [], spawns: [] }, near = W.near(c.x + CH / 2, c.z + CH / 2);
+  const N = 16, c = { cx, cz, x: cx * CH, z: cz * CH, items: [], col: [], spawns: [], vents: [], reg: W.region(cx * CH + CH / 2, cz * CH + CH / 2).k }, near = W.near(c.x + CH / 2, c.z + CH / 2);
   const g = new THREE.BufferGeometry(), P = [], H = [], Ix = [];
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
     const x = c.x + i / N * CH, z = c.z + j / N * CH; P.push(x, W.h(x, z, near), z);
     const v = noise(x / 7, z / 7, 30), s = noise(x / 19, z / 19, 31); let h = Math.max(0, 1 - Math.abs(v - .5) * 16) * (s > .5 ? .5 : .12);
-    for (const p of near) if (p.type === 'nest' || p.type === 'boss' || p.type === 'fire') h += .4 * clamp(1 - dist2(p.x, p.z, x, z) / (p.r * 1.1), 0, 1); H.push(h);
+    for (const p of near) if (p.type === 'nest' || p.type === 'boss' || p.type === 'fire') h += .4 * clamp(1 - dist2(p.x, p.z, x, z) / (p.r * 1.1), 0, 1); const R = W.region(x, z); if (R.k === 'coral') h += .3 * R.w * noise(x / 5, z / 5, 33); if (R.k === 'slate') h *= 1 - .8 * R.w; if (R.k === 'bog' && Math.abs(P[P.length - 2] - BOG) < .12) h = -1; H.push(h);
   }
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i; Ix.push(a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('heat', new THREE.Float32BufferAttribute(H, 1)); g.setIndex(Ix);
@@ -136,23 +161,29 @@ W.chunk = (cx, cz) => {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); c.mesh = new THREE.Mesh(g, W.gmat); G.scene.add(c.mesh);
   const r = rngFrom(hash(cx, cz, 9)), clear = (x, z, m) => near.every(p => dist2(p.x, p.z, x, z) > p.r + m);
   const put = (k, n, m, s0, s1, col) => { for (let i = 0; i < n; i++) { const x = c.x + r() * CH, z = c.z + r() * CH, s = s0 + r() * (s1 - s0), a = r() * TAU, v = r(); if (!clear(x, z, m)) continue; if (k === 't' && c.items.some(o => o.k === 't' && dist2(o.x, o.z, x, z) < 9)) continue; c.items.push({ k, x, z, y: W.h(x, z, near), s, a, v }); if (col) c.col.push({ x, z, r: col * s }); } };
-  put('t', 1 + noise(cx * .37, cz * .37, 40) * 5 | 0, 5, .75, 1.55, 1.75); put('rock', 3, 1, .4, 1.5, .8); put('coral', 4, -4, .6, 1.5, 0); put('star', 9, -8, .7, 1.7, 0);
+  const RG = c.reg, dens = noise(cx * .37, cz * .37, 40);
+  if (RG === 'wood') { put('t', 1 + dens * 5 | 0, 5, .75, 1.55, 1.75); put('rock', 3, 1, .4, 1.5, .8); put('coral', 4, -4, .6, 1.5, 0); put('star', 9, -8, .7, 1.7, 0); }
+  if (RG === 'coral') { put('t', dens * 2 | 0, 5, .6, 1, 1.75); put('bigcoral', 6, 1, 1, 2.6, .45); put('coral', 12, -4, .9, 2.2, 0); put('rock', 3, 1, .5, 1.6, .8); for (let i = 0; i < 3; i++) { const x = c.x + r() * CH, z = c.z + r() * CH; if (clear(x, z, 1)) c.vents.push({ x, z, t: r() * 4 }); } }
+  if (RG === 'bog') { put('t', dens * 2.4 | 0, 5, .55, .9, 1.75); put('reed', 7, -2, .5, 1.3, .22); put('star', 5, -8, .7, 1.4, 0); }
+  if (RG === 'slate') { put('slab', 5, 2, .6, 2, .75); put('rock', 6, 1, .5, 2.4, .8); put('star', 2, -8, .6, 1, 0); }
   const T = W.tier(c.x, c.z), n = (r() * 2.2 + Math.min(1.3, T * .25)) | 0;
-  for (let i = 0; i < n; i++) { const x = c.x + r() * CH, z = c.z + r() * CH, w = r(), v = r(); if (!clear(x, z, 9) || Math.hypot(x, z) < 38) continue; c.spawns.push({ id: `${cx},${cz},${i}`, x, z, type: pickType(w, T), sleep: v < .5, elite: false }); }
+  for (let i = 0; i < n; i++) { const x = c.x + r() * CH, z = c.z + r() * CH, w = r(), v = r(); if (!clear(x, z, 9) || Math.hypot(x, z) < 38) continue; c.spawns.push({ id: `${cx},${cz},${i}`, x, z, type: pickType(w, T, RG), sleep: v < .5, elite: false }); }
+  for (const s of c.spawns) if (s.type === 'hanger') { const t = c.items.find(o => o.k === 't' && dist2(o.x, o.z, s.x, s.z) < 26); if (t) { const a = r() * TAU, q = 1.75 * t.s + 2.4; s.x = t.x + Math.cos(a) * q; s.z = t.z + Math.sin(a) * q; } else s.type = 'still'; }
   return c;
 };
-function pickType(w, T) { const t = [['still', 5], ['hand', T > 1.15 ? 3 : 1], ['bristle', T > 1.5 ? 3 : .4], ['runner', T > 1.9 ? 2.4 : 0], ['warden', T > 2.4 ? 2 : 0]]; let s = t.reduce((a, b) => a + b[1], 0) * w; for (const [k, v] of t) { if ((s -= v) <= 0) return k; } return 'still'; }
+function pickType(w, T, reg = 'wood') { const l = REG[reg].foes.map(f => [f[0], f[2] && T > f[2] ? f[3] : f[1]]); let q = l.reduce((a, b) => a + b[1], 0) * w; for (const [k, v] of l) if ((q -= v) <= 0) return k; return l[0][0]; }
 G.pickType = pickType;
 
 W.fill = (px, pz) => {
   const p = W.pool; for (const k in p) p[k].count = 0; const e = new THREE.Euler(), q = new THREE.Quaternion();
   for (const c of W.chunks.values()) for (const o of c.items) {
-    const d = dist2(o.x, o.z, px, pz); let m; if (o.k === 't') m = p[(d < 62 ? 't' : 'l') + (o.v * 4 | 0)]; else { if (d > (o.k === 'rock' ? 95 : 72)) continue; m = p[o.k]; }
+    const d = dist2(o.x, o.z, px, pz); let m; if (o.k === 't') m = p[(d < 62 ? 't' : 'l') + (o.v * 4 | 0)]; else { if (d > (o.k === 'rock' || o.k === 'slab' || o.k === 'bigcoral' ? 135 : 72)) continue; m = p[o.k]; }
     if (m.count >= m.instanceMatrix.count) continue; e.set(0, o.a, 0); q.setFromEuler(e); M4.compose(V(o.x, o.y - .1, o.z), q, V(o.s, o.s, o.s)); m.setMatrixAt(m.count++, M4);
   }
   for (const k in p) p[k].instanceMatrix.needsUpdate = true;
 };
 W.update = (px, pz, all) => {
+  if (G.dun) return;
   const cx = Math.floor(px / CH), cz = Math.floor(pz / CH), key = cx + ',' + cz;
   if (W.cc !== key || W.todo) {
     let made = 0; W.todo = false; const need = [];
@@ -165,8 +196,10 @@ W.update = (px, pz, all) => {
   if (W.cells.size > 3000) W.cells.clear();
 };
 W.collide = (o, r, min = 0) => { // push a circle out of trees, rocks and props
+  if (G.dun) return G.dun.collide(o, r, min);
   const cx = Math.floor(o.x / CH), cz = Math.floor(o.z / CH);
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = W.chunks.get((cx + i) + ',' + (cz + j)); if (c) for (const k of c.col) if (k.r >= min) push(o, r, k); }
   for (const p of W.live.values()) for (const k of p.col) if (k.r >= min) push(o, r, k);
 };
 function push(o, r, k) { const dx = o.x - k.x, dz = o.z - k.z, m = r + k.r, d = dx * dx + dz * dz; if (d < m * m && d > 1e-6) { const s = m / Math.sqrt(d); o.x = k.x + dx * s; o.z = k.z + dz * s; } }
+W.show = v => { for (const k in W.pool) W.pool[k].visible = v; for (const c of W.chunks.values()) c.mesh.visible = v; W.sky.visible = W.moon.visible = v; };
