@@ -9,9 +9,16 @@ You crashed in a wood where the trees are hands, and three of them are holding d
 - Builds: three skill trees, 9 active skills, 18 destinies, 9 weapons with their own combos, running attacks and arts
 - Random loot in four rarities, sets, and nine one-of-a-kind weapons
 - A home fire that fills with the people you free: a smith, a merchant, a mapmaker and a brewer
+- Spells you make yourself: 13 effects, 5 ways to deliver them, and how much power, area and time each one gets
+- Dig down anywhere with `B`, tunnel sideways, and come up wherever you like. Hollow walls can be dug through too
+- Roosts: chests at the top of tall spires, each guarded by a giant striped bird
+- A backpack with potions, food, tools and scrolls, herbs to pick, 13 recipes, and two quick slots
+- Pick what you did before the crash, which decides your first weapon. Taking skill points back is free the first time
+- Kindling makes a camp anywhere above ground
+- Charon, a three-headed dog, and Hades, who does favours
 - Climb trees, cliffs and the walking giant, and glide back down. Go anywhere in any order, including straight to the last boss
 - The other pilot, who hunts you across the run
-- Ambushes, a peddler, a walking giant, a red moon, and a hand to ride
+- Bandit camps with prisoners, tolls, thieves, duels, dice games, falling stars, ambushes, a peddler, a walking giant, a red moon, and a hand to ride
 - Three longer stories with choices, and four endings
 
 ## Run it
@@ -30,6 +37,10 @@ Then open http://localhost:8000. Needs WebGL 2 and an internet connection for th
 - `js/actors.js`: player, enemies, bosses, projectiles
 - `js/builds.js`: skills, destinies, coats
 - `js/dungeon.js`: hollows and the Well
+- `js/dig.js`: tiles, digging, and the ground under the wood
+- `js/magic.js`: spell effects and spellmaking
+- `js/pack.js`: consumables, recipes, camps, starting weapons
+- `js/beasts.js`: birds, the Hound, bandits, meetings, Charon and Hades
 - `js/loot.js`: items, sets, named weapons, weapon arts
 - `js/people.js`: home fire, stories, the other pilot, events, opening, endings
 - `js/climb.js`: climbing and gliding

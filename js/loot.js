@@ -40,7 +40,7 @@ G.lootTick = dt => {
   const p = G.player; for (const l of G.loots) { l.t += dt; const d = dist2(l.x, l.z, p.x, p.z); if (d < 45) { const c = RAR[l.it.r][2], y = W.h(l.x, l.z); if (Math.random() < dt * (14 + l.it.r * 16)) FX.emit(l.x, y + .2, l.z, 1, { v: .12, up: 2 + l.it.r * 1.1, g: 0, l: .9 + l.it.r * .25, r: .18, c, s: .07 + l.it.r * .015 }); } if (d < 1.5 && l.t > .5 && p.st !== 'dead') { if (G.addItem(l.it)) { l.x0 = 1; G.build.calc(); } else if (!l.warn) { l.warn = 1; G.ui.toast('Your pack is full. Break something down.'); G.snd.play('no'); } } if (d > 170) l.x0 = 1; } G.loots = G.loots.filter(l => !l.x0);
 };
 G.rollDrop = e => { // what an enemy leaves
-  const T = W.tier(e.x, e.z), reg = W.region(e.x, e.z).k, red = G.red > 0 ? 2 : 1; if (e.type === 'walker') { G.dropItem(e.x, e.z, G.make({ tier: T, reg, min: 3 })); G.dropItem(e.x, e.z, G.make({ tier: T, reg, min: 2 })); return; } if (e.elite) return G.dropItem(e.x, e.z, G.make({ tier: T, reg, min: 1, luck: .2 })); if (e.xp && Math.random() < .085 * red) G.dropItem(e.x, e.z, G.make({ tier: T, reg, luck: red > 1 ? .12 : 0 }));
+  const T = W.tier(e.x, e.z), reg = W.region(e.x, e.z).k, red = G.red > 0 ? 2 : 1; if (e.type === 'bird' || e.type === 'hound') return; if (e.type === 'walker') { G.dropItem(e.x, e.z, G.make({ tier: T, reg, min: 3 })); G.dropItem(e.x, e.z, G.make({ tier: T, reg, min: 2 })); return; } if (e.elite) return G.dropItem(e.x, e.z, G.make({ tier: T, reg, min: 1, luck: .2 })); if (e.xp && Math.random() < .085 * red) G.dropItem(e.x, e.z, G.make({ tier: T, reg, luck: red > 1 ? .12 : 0 }));
 };
 G.unique = u => G.held()?.u === u;
 

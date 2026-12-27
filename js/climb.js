@@ -9,7 +9,7 @@ const HANG = (ph, up) => { const s = sp(ph) * up; return { rx: -2.5 - s * .45, l
 G.climbTick = (p, dt) => { // returns the pose
   const t = p.tree, fall = (hv, jv, yaw) => { p.tree = null; p.go('jump'); p.hv = hv; p.jv = jv; p.plunge = 0; if (yaw !== undefined) p.yaw = yaw; }, mv = Math.hypot(I.x, I.y); p.cph = (p.cph || 0) + dt * mv * 7;
   if (p.st === 'climb') {
-    const v = 2.7 * (1 + G.M.spd), f = p.ch / t.top, r = t.R * (1.1 + .32 * Math.exp(-(((f - .92) / .2) ** 2)) + .9 * Math.exp(-f * 9)) + .34; p.ch += I.y * v * dt; p.ca += I.x * v * dt / r; p.sta -= dt * (mv > .1 ? 8.5 : 2) * (1 - G.M.roll * .6); p.staW = .5; if ((p.cs = (p.cs || 0) - dt * mv) < 0) { p.cs = .42; G.snd.play('step', 1.3); }
+    const v = 2.7 * (1 + G.M.spd), f = p.ch / t.top, r = t.R * (1.1 + .32 * Math.exp(-(((f - .92) / .2) ** 2)) + .9 * Math.exp(-f * 9)) + .34; p.ch += I.y * v * dt; p.ca += I.x * v * dt / r; p.sta -= p.feather > 0 ? 0 : dt * (mv > .1 ? 8.5 : 2) * (1 - G.M.roll * .6); p.staW = .5; if ((p.cs = (p.cs || 0) - dt * mv) < 0) { p.cs = .42; G.snd.play('step', 1.3); }
     p.x = t.x + Math.sin(p.ca) * r; p.z = t.z + Math.cos(p.ca) * r; p.y = W.h(p.x, p.z); p.hop = t.y + p.ch - p.y; p.yaw = p.ca + Math.PI; p.vx = p.vz = 0; const b = p.buf; if (b) p.buf = null;
     if (p.sta <= 0) { G.ui.toast('Your arms give out.'); fall(0, 2.5, p.ca); } else if (b === 'jump' || b === 'roll') { fall(5, 6, p.ca); G.snd.play('roll'); } else if (b === 'light' || b === 'heavy') { fall(3, 3, p.ca); p.plunge = 1.7; } else if (p.ch <= .2 && I.y < 0) { p.hop = 0; p.tree = null; p.go('free'); }
     else if (p.ch >= t.top) { p.tree = null; p.perch = t; p.x = t.x + Math.sin(p.ca) * t.R * .7; p.z = t.z + Math.cos(p.ca) * t.R * .7; p.go('free'); G.reached(t); } return HANG(p.cph, 1);

@@ -8,30 +8,23 @@ const PLANS = [
   { r: { S: [0, 0], A: [-1, 0], B: [-1, 1], E: [0, 1], C: [1, 0], F: [1, 1], Z: [2, 0], K: [0, 2], X: [-2, 1], L: [2, 1] }, e: ['SA', 'AB', 'BE', 'EF', 'FC', 'EK', 'BX', 'FL'] }
 ];
 const MINI = { wood: 'gaoler', coral: 'mother', bog: 'sump', slate: 'sexton' };
-class Hollow {
+class Hollow extends Tiles {
   constructor(p) {
-    this.id = p.id; this.poi = p; const reg = this.reg = (G.dun = null, p.floor ? RK[(p.floor + G.save.seed) % 4] : W.region(p.x, p.z).k); this.tier = p.floor ? 1.5 + p.floor * .4 : W.tier(p.x, p.z) * (p.id === 'hollow0' ? 1 : 1.08); const r = rngFrom(hash(p.x, p.z, 80)); this.s = G.save.dun[p.id] ||= { loot: [] };
-    this.open = new Uint8Array(GN * GN); this.seen = new Uint8Array(GN * GN); const plan = PLANS[p.id === 'hollow0' ? 0 : r() * 3 | 0], turn = r() * 4 | 0, flip = r() < .5; this.rooms = {};
+    super();
+    this.id = p.id; this.poi = p; const reg = this.reg = (G.dun = null, p.house ? 'bog' : p.floor ? RK[(p.floor + G.save.seed) % 4] : W.region(p.x, p.z).k); this.tier = p.house ? 1.5 + (G.save.crossed || 0) * .35 : p.floor ? 1.5 + p.floor * .4 : W.tier(p.x, p.z) * (p.id === 'hollow0' ? 1 : 1.08); const r = rngFrom(hash(p.x, p.z, 80)); this.s = G.save.dun[p.id] ||= { loot: [] };
+    const plan = PLANS[p.id === 'hollow0' ? 0 : r() * 3 | 0], turn = r() * 4 | 0, flip = r() < .5; this.rooms = {};
     for (const k in plan.r) { let [x, z] = plan.r[k]; if (flip) x = -x; for (let i = 0; i < turn; i++) [x, z] = [z, -x]; this.rooms[k] = { k, x: x * STEP * TL, z: z * STEP * TL }; } const { C, S, Z } = this.rooms, dx = Math.sign(Z.x - C.x), dz = Math.sign(Z.z - C.z); Z.x += dx * 8; Z.z += dz * 8;
     { const all = Object.values(this.rooms), cand = []; for (const R of all) if ('ABKLEF'.includes(R.k)) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = R.x + a * STEP * TL, z = R.z + b * STEP * TL; if (all.every(q => dist2(q.x, q.z, x, z) > (q.k === 'Z' ? 27 : 12))) cand.push([R, x, z]); } if (cand.length) { const [R, x, z] = cand[r() * cand.length | 0]; this.rooms.H = { k: 'H', x, z }; this.hide = R; } }
     for (const R of Object.values(this.rooms)) { const q = R.r = R.k === 'Z' ? 7.2 : R.k === 'S' ? 4 : 3.8 + r() * 1.2, a0 = r() * 9; for (let i = -9; i <= 9; i++) for (let j = -9; j <= 9; j++) { const a = Math.atan2(j, i); if (Math.hypot(i, j) < q + (R.k === 'Z' ? 0 : .6 * sp(a * 3 + a0))) this.set(R.x / TL + i, R.z / TL + j, 1); } }
     this.halls = plan.e.map(e => [this.rooms[e[0]], this.rooms[e[1]]]); this.halls.push([C, Z], [S, C]); if (this.rooms.H) this.halls.unshift([this.hide, this.rooms.H]); for (const [a, b] of this.halls) { const n = Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z)) / TL, ux = Math.sign(b.x - a.x), uz = Math.sign(b.z - a.z); for (let i = 0; i <= n; i++) for (let w = -1; w <= 1; w++) this.set(a.x / TL + ux * i + uz * w, a.z / TL + uz * i + ux * w, 1); }
     G.dun = this; this.gates = {}; this.gate('boss', C, Z, this.s.gate); this.gate('cut', C, S, this.s.cut); if (this.rooms.H) this.gate('wall', this.hide, this.rooms.H, this.s.wall); this.build(r);
   }
-  ix(i, j) { return (Math.round(i) + 64) * GN + Math.round(j) + 64; } set(i, j, v) { this.open[this.ix(i, j)] = v; } at(i, j) { return this.open[this.ix(i, j)] === 1; }
   gate(k, a, b, isOpen) { const dx = Math.sign(b.x - a.x), dz = Math.sign(b.z - a.z), off = k === 'boss' ? 7 : 6.5, i = Math.round(a.x / TL + dx * off), j = Math.round(a.z / TL + dz * off), g = this.gates[k] = { x: i * TL, z: j * TL, dx, dz, tiles: [], open: isOpen }; for (let w = -1; w <= 1; w++) { g.tiles.push([i + dz * w, j + dx * w]); if (!isOpen) this.set(i + dz * w, j + dx * w, 2); } }
   release(k) { const g = this.gates[k]; g.open = true; g.t = 0; for (const [i, j] of g.tiles) this.set(i, j, 1); G.snd.play('break'); G.snd.play('slam'); G.shake(.4); }
-  collide(o, r, min) {
-    const i0 = Math.round(o.x / TL), j0 = Math.round(o.z / TL); if (!this.at(i0, j0)) { o.x += .013; return; }
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { if (this.at(i0 + i, j0 + j)) continue; const cx = (i0 + i) * TL, cz = (j0 + j) * TL, qx = clamp(o.x, cx - TL / 2, cx + TL / 2), qz = clamp(o.z, cz - TL / 2, cz + TL / 2), dx = o.x - qx, dz = o.z - qz, d = Math.hypot(dx, dz); if (d < r && d > 1e-5) { o.x = qx + dx / d * r; o.z = qz + dz / d * r; } }
-    if (this.o) for (const k of this.o.col) if (k.r >= min) push(o, r, k);
-  }
   build(r) {
     const p0 = this.poi;
-    const o = this.o = { p: { id: 'dun', type: 'dun', x: 0, z: 0 }, g: new THREE.Group(), col: [], use: [], en: [], lights: [], traps: [] }, P = [], N = [], H = [], F = [], FN = [], FH = [], jx = (i, j, k) => (hash(i, j, 81 + k) - .5) * .9, { S, C, Z } = this.rooms;
-    const quad = (A, B, nx, nz) => { const L = 5, top = 8.5; for (let q = 0; q < L; q++) { const y0 = q / L * top, y1 = (q + 1) / L * top, pt = (c, y) => { const k = Math.round(y / top * L), b = .28 * sp(y * 1.1 + c[0] * 1.7 + c[1] * 2.3); return [c[0] * TL - TL / 2 + jx(c[0], c[1], k) * .7 - nx * b, y, c[1] * TL - TL / 2 + jx(c[0], c[1], k + 9) * .7 - nz * b]; }, v = [pt(A, y0), pt(B, y0), pt(B, y1), pt(A, y1)]; const e = V(...v[1]).sub(V(...v[0])), f = V(...v[3]).sub(V(...v[0])), n = e.cross(f).normalize(); if (n.x * nx + n.z * nz < 0) { n.negate(); v.reverse(); } for (const k of [0, 1, 2, 0, 2, 3]) { P.push(...v[k]); N.push(n.x, n.y, n.z); const y = v[k][1]; H.push(Math.max(0, .62 * Math.exp(-(((noise(v[k][0] / 3, v[k][2] / 3 + y / 2.4, 84) - .5) * 9) ** 2)) * (1 - y / 9)) + (y < .2 ? .25 : .04)); } } };
-    for (let i = -60; i < 60; i++) for (let j = -60; j < 60; j++) { const v = this.open[this.ix(i, j)]; if (!v) continue; const x = i * TL, z = j * TL; for (const c of [[-1, -1], [-1, 1], [1, 1], [-1, -1], [1, 1], [1, -1]]) { F.push(x + c[0], 0, z + c[1]); FN.push(0, 1, 0); FH.push(Math.max(0, .5 - Math.abs(noise((x + c[0]) / 5, (z + c[1]) / 5, 85) - .5) * 9)); } for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!this.open[this.ix(i + a, j + b)]) { const A = [i + (a > 0 || b ? (a > 0 ? 1 : 0) : 0), j + (b > 0 ? 1 : 0)], B2 = a ? [A[0], A[1] + 1] : [A[0] + 1, A[1]]; quad(A, B2, -a, -b); } }
-    const mk = (p, n, h, m) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('heat', new THREE.Float32BufferAttribute(h, 1)); o.g.add(new THREE.Mesh(g, m)); }; mk(P, N, H, G.mat({ double: true, cold: .8 })); mk(F, FN, FH, G.mat({ ground: 1, cold: 1.1 }));
+    const o = this.o = { p: { id: 'dun', type: 'dun', x: 0, z: 0 }, g: new THREE.Group(), col: [], use: [], en: [], lights: [], traps: [] }, { S, C, Z } = this.rooms;
+    this.shell();
     const mesh = (geo, mat, x, z, s = 1, a = 0, y = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = a; m.scale.setScalar(s); o.g.add(m); return m; }, light = (x, z, rr, p, y = 2) => o.lights.push({ x, y, z, r: rr, p: () => p });
     // the fire at the bottom of the way in
     o.fm = G.mat({ sway: 1 }); mesh(W.geo.fire, o.fm, S.x, S.z, .8); o.fx = S.x; o.fz = S.z; light(S.x, S.z, 14, 1.05, 1); o.use.push({ x: S.x, z: S.z, r: 2.4, label: () => 'Rest', act: () => G.restDun() });
@@ -51,28 +44,29 @@ class Hollow {
     }
     this.halls.slice(1, -2).forEach(([a, b], i) => { const ux = Math.sign(b.x - a.x), uz = Math.sign(b.z - a.z), mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2; if (i % 2 === 0) for (let k = -1; k <= 1; k++) o.traps.push({ k: 'spike', x: mx + ux * k * 2.6, z: mz + uz * k * 2.6, t: k * .5 + 1, e: 2.5 }); else { const y = 1.15, x = mx + uz * 2.7, z = mz + ux * 2.7; mesh(W.geo.head1, W.mat, x + uz * .5, z + ux * .5, .62, Math.atan2(-uz, -ux), y); o.traps.push({ k: 'mouth', x, z, dx: -uz, dz: -ux, y, t: 1, e: 1.5 }); } });
     // the thing at the bottom
-    if (!this.s.done) { const e = new Enemy(MINI[this.reg], Z.x, Z.z, { tier: 1 + (this.tier - 1) * .75, sleep: true, yaw: Math.atan2(Z.x - C.x, Z.z - C.z) }); e.ghost = true; G.enemies.push(e); this.boss = e; }
-    o.use.push({ x: Z.x, z: Z.z, r: 3, on: () => this.s.done && !G.boss, label: () => p0.floor ? `Go down to floor ${p0.floor + 1}` : 'Climb out', act: () => p0.floor ? G.nextFloor() : G.leaveDun() }); G.scene.add(o.g);
+    if (!this.s.done) { const e = p0.house ? new Creature('hound', Z.x, Z.z, { tier: this.tier, sleep: true }) : new Enemy(MINI[this.reg], Z.x, Z.z, { tier: 1 + (this.tier - 1) * .75, sleep: true, yaw: Math.atan2(Z.x - C.x, Z.z - C.z) }); e.ghost = true; G.enemies.push(e); this.boss = e; }
+    if (p0.house && this.s.done) G.hadesIn(this); o.use.push({ x: Z.x, z: Z.z, r: 3, on: () => this.s.done && !G.boss && !p0.house, label: () => p0.floor ? `Go down to floor ${p0.floor + 1}` : 'Climb out', act: () => p0.floor ? G.nextFloor() : G.leaveDun() }); G.scene.add(o.g);
   }
   side() { const p = G.player, { S, C } = this.rooms; return dist2(p.x, p.z, C.x, C.z) < dist2(p.x, p.z, S.x, S.z); }
   tick(dt) {
     const p = G.player; p.wet = 0; const D = 15 * (1 + (this.tier - 1) * .2); for (const t of this.o.traps) { if (dist2(t.x, t.z, p.x, p.z) > 15) continue; t.t -= dt * (G.unheld > 0 ? .4 : 1); if (t.t < 0) { t.t = t.e; if (t.k === 'spike') G.hazard(t.x, t.z, 1.35, .75, D); else { G.shoot(t.x + t.dx * .4, t.y, t.z + t.dz * .4, t.x + t.dx * 9, t.y, t.z + t.dz * 9, 11, D, { t: 1.2, s: 1.2 }); G.snd.play('spit'); } } }
     for (const k in this.gates) { const g = this.gates[k]; if (g.open && g.t < 1) { g.t += dt; for (const m of g.m) m.position.y = -.4 - g.t * 5; } }
-    const i = Math.round(p.x / TL), j = Math.round(p.z / TL); for (let a = -5; a <= 5; a++) for (let b = -5; b <= 5; b++) this.seen[this.ix(i + a, j + b)] = 1;
+    this.look();
     const Z = this.rooms.Z; if (this.boss && !G.boss && p.st !== 'dead' && dist2(p.x, p.z, Z.x, Z.z) < 10) { const e = this.boss; this.boss = null; G.startBoss(-1, Z.x, Z.z, [e]); }
   }
 }
 G.enterDun = (p, quiet) => { const s = G.save; if (!G.dun) s.above = [G.player.x, G.player.z]; G.dropAll(); G.dun = null; G.dun = new Hollow(p); s.inDun = p.id; W.live.set('dun', G.dun.o); W.show(false); G.r.setClearColor(0x0a0607); const S = G.dun.rooms.S, A = G.dun.rooms.A, pl = G.player, a = Math.atan2(A.x - S.x, A.z - S.z); pl.x = S.x - sp(a) * 3; pl.z = S.z - Math.cos(a) * 3; pl.y = 0; pl.yaw = G.cam.yaw = a; pl.vx = pl.vz = 0; G.cam.tx = undefined; if (!quiet) { G.ui.title(p.name || 'The Hollow', REG[G.dun.reg].n); G.snd.play('boss'); } G.store(); };
-G.dropAll = () => { for (const id of [...W.live.keys()]) G.PL.close(id); if (G.dun) { G.scene.remove(G.dun.o.g); W.live.delete('dun'); } G.enemies.forEach(e => !e.gone && e.remove()); G.enemies = []; for (const c of W.chunks.values()) c.spawns.forEach(s => s.e = null); G.clearShots(); };
+G.dropAll = () => { G.dun?.free(); G.pets = G.pets?.forEach(p => G.scene.remove(p.h)) || []; for (const id of [...W.live.keys()]) G.PL.close(id); if (G.dun) { G.scene.remove(G.dun.o.g); W.live.delete('dun'); } G.enemies.forEach(e => !e.gone && e.remove()); G.enemies = []; for (const c of W.chunks.values()) c.spawns.forEach(s => s.e = null); G.clearShots(); };
 G.quitDun = () => { if (!G.dun) return; G.dropAll(); G.dun = null; G.save.inDun = null; W.show(true); G.r.setClearColor(0x0c1719); };
 G.nextFloor = () => { const n = G.dun.poi.floor + 1, p = G.wellPoi(n), ab = G.save.above; delete G.save.dun[G.dun.id]; delete G.save.dun[p.id]; G.killed.clear(); G.enterDun(p); G.save.above = ab; };
-G.leaveDun = () => { if (G.dun.poi.floor) delete G.save.dun[G.dun.id]; const [x, z] = G.save.above || [0, 0]; G.quitDun(); G.killed.clear(); const p = G.player; p.x = x; p.z = z; G.cam.tx = undefined; G.settle(); G.ui.title(REG[W.region(x, z).k].n, ''); G.store(); };
+G.leaveDun = () => { if (G.dun.poi.house) return G.leaveHouse(); if (G.dun.poi.floor) delete G.save.dun[G.dun.id]; const [x, z] = G.save.above || [0, 0]; G.quitDun(); G.killed.clear(); const p = G.player; p.x = x; p.z = z; G.cam.tx = undefined; G.settle(); G.ui.title(REG[W.region(x, z).k].n, ''); G.store(); };
 G.restDun = () => { const s = G.save, p = G.player, id = G.dun.poi; p.hp = p.maxHp; p.will = p.maxWill; s.sap = s.sapMax; s.cinders = Math.max(s.cinders, 3); G.killed.clear(); G.enterDun(id, true); p.go('rest'); s.oddUsed = 0; G.stat('rests'); if (G.role('merchant')) G.restock(); G.snd.play('drink'); G.ui.menu('level', true); };
 G.dunLoot = (d, k) => { // the two fists in a hollow: one weapon you don't have yet, one good item
   const s = G.save, r = hash(d.poi.x, d.poi.z, k === 'X' ? 87 : 86), miss = Object.keys(WEAP).filter(w => !G.kinds(w)), give = o => G.addItem(o) || G.dropItem(G.player.x, G.player.z, o); G.gain(130 * d.tier); s.amber += 2; G.ui.toast('2 amber');
-  if (k === 'L' && miss.length) give(G.make({ t: 'w', k: miss[r * miss.length | 0], tier: d.tier, reg: d.reg, min: 1 })); else give(G.make({ t: k === 'X' ? 'c' : undefined, tier: d.tier, reg: d.reg, min: 1, luck: .2 }));
+  if (k === 'X' || r < .4) G.tome(); if (k === 'L' && miss.length) give(G.make({ t: 'w', k: miss[r * miss.length | 0], tier: d.tier, reg: d.reg, min: 1 })); else give(G.make({ t: k === 'X' ? 'c' : undefined, tier: d.tier, reg: d.reg, min: 1, luck: .2 }));
 };
 G.miniWon = () => {
+  if (G.dun.poi.house) return G.houndDown();
   const s = G.save, d = G.dun, f = d.poi.floor; d.s.done = 1; s.amber += 2; G.gain(420 * d.tier); G.snd.play('win'); G.fate(30); G.ui.title(f ? `Floor ${f} is quiet` : 'The hollow is quiet', ''); if (f) s.best = Math.max(s.best || 0, f); else { s.done.push(d.id); s.bones++; }
   G.after(() => { if (!f) G.ui.get('Knuckle bone', 'One more skill point.'); else if (f % 3 === 0) { s.bones++; G.ui.get('Knuckle bone', 'One more skill point.'); } const it = G.make({ tier: d.tier, reg: d.reg, min: 2, luck: .12 + (f || 0) * .02 }); G.addItem(it) || G.dropItem(G.player.x, G.player.z, it); G.ui.sub(f ? 'There is a way down. The door by the fire still leads up.' : 'There is a way up from here.'); }, 1800); G.questEvent('hollow', { id: d.id }); G.store();
 };

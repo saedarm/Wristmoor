@@ -235,7 +235,7 @@ const S = G.snd = {
 
 // ---------- input: keyboard + mouse, gamepad, touch ----------
 const I = G.input = { k: {}, hit: {}, mx: 0, my: 0, lookX: 0, lookY: 0, sens: 1, touch: matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches, pad: false, tm: { x: 0, y: 0 } };
-const MAP = { KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', Space: 'roll', ShiftLeft: 'run', ShiftRight: 'run', KeyF: 'heavy', KeyR: 'drink', KeyE: 'use', KeyQ: 'lock', KeyG: 'throw', Digit1: 's1', Digit2: 's2', Digit3: 's3', Digit4: 's4', KeyT: 'free', KeyV: 'art', KeyZ: 'jump', KeyH: 'ride', Enter: 'skip', KeyC: 'block', KeyX: 'swap', Tab: 'menu', KeyI: 'menu', Escape: 'menu', KeyJ: 'light', KeyK: 'heavy', ArrowLeft: 'tl', ArrowRight: 'tr', ArrowUp: 'tu', ArrowDown: 'td' };
+const MAP = { KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', Space: 'roll', ShiftLeft: 'run', ShiftRight: 'run', KeyF: 'heavy', KeyR: 'drink', KeyE: 'use', KeyQ: 'lock', KeyG: 'throw', Digit1: 's1', Digit2: 's2', Digit3: 's3', Digit4: 's4', KeyT: 'free', KeyB: 'dig', Digit5: 'q1', Digit6: 'q2', KeyV: 'art', KeyZ: 'jump', KeyH: 'ride', Enter: 'skip', KeyC: 'block', KeyX: 'swap', Tab: 'menu', KeyI: 'menu', Escape: 'menu', KeyJ: 'light', KeyK: 'heavy', ArrowLeft: 'tl', ArrowRight: 'tr', ArrowUp: 'tu', ArrowDown: 'td' };
 I.MAP = MAP; I.press = a => { if (!I.k[a]) I.hit[a] = true; I.k[a] = true; }; I.release = a => { I.k[a] = false; };
 I.take = a => { const v = I.hit[a]; I.hit[a] = false; return v; };
 I.init = (el) => {
@@ -267,7 +267,7 @@ I.poll = dt => {
   let gp = null; try { gp = [...(navigator.getGamepads?.() || [])].find(p => p && p.connected && p.buttons.length > 9); } catch (e) { }
   if (gp) {
     const dz = v => Math.abs(v) < .18 ? 0 : v; x += dz(gp.axes[0]); y -= dz(gp.axes[1]); I.lookX += dz(gp.axes[2]) * dt * 3.1 * I.sens; I.lookY += dz(gp.axes[3]) * dt * 2 * I.sens;
-    I.pb = I.pb || []; gp.buttons.forEach((b, i) => { let a = i === 1 ? 'roll' : i === 0 ? 'use' : i === 2 ? 'drink' : i === 3 ? 'swap' : i === 4 ? 'block' : PB[i]; if (i === 10) a = 'jump'; if (i === 5 && I.k.block) a = 'art'; if (i === 3 && I.k.block) a = 'ride'; if (!a) return; if (b.pressed && !I.pb[i]) { I.pad = true; I.press(a); } else if (!b.pressed && I.pb[i]) I.release(a); I.pb[i] = b.pressed; });
+    I.pb = I.pb || []; gp.buttons.forEach((b, i) => { let a = i === 1 ? 'roll' : i === 0 ? 'use' : i === 2 ? 'drink' : i === 3 ? 'swap' : i === 4 ? 'block' : PB[i]; if (i === 10) a = 'jump'; if (i === 5 && I.k.block) a = 'art'; if (i === 3 && I.k.block) a = 'ride'; if (i === 2 && I.k.block) a = 'q1'; if (i === 1 && I.k.block) a = 'q2'; if (i === 6 && I.k.block) a = 'dig'; if (!a) return; if (b.pressed && !I.pb[i]) { I.pad = true; I.press(a); } else if (!b.pressed && I.pb[i]) I.release(a); I.pb[i] = b.pressed; });
     if (gp.buttons[1]?.pressed) I.running = true;
   }
   const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } I.x = x; I.y = y;

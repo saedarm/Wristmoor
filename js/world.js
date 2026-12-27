@@ -16,7 +16,7 @@ W.reset = () => {
     if (i === 0) W.special.push({ id: 'hollow0', type: 'hollow', x: Math.sin(a + dir * .7) * 118, z: Math.cos(a + dir * .7) * 118, r: 12, name: 'The First Hollow' });
     W.special.push({ id: 'bfire' + i, type: 'fire', x: x - Math.sin(a) * 46, z: z - Math.cos(a) * 46, r: 9, name: b.fire });
   });
-  const at = (id, type, t, d, r) => { const a = a0 + dir * t, q = { id, type, x: Math.sin(a) * d, z: Math.cos(a) * d, r }; W.special.push(q); return q; }; at('well', 'well', 4.9, 84, 9);
+  if (G.save?.camp) W.pitch(); const at = (id, type, t, d, r) => { const a = a0 + dir * t, q = { id, type, x: Math.sin(a) * d, z: Math.cos(a) * d, r }; W.special.push(q); return q; }; at('well', 'well', 4.9, 84, 9); at('ferry', 'ferry', 2.65, 128, 10); { const q = at('roost0', 'roost', -.75, 96, 8); q.name = 'The First Roost'; }
   for (const [k, t, d] of [['iris', 1.15, 172], ['odd', 3.25, 215], ['tally', 5.5, 150]]) { const q = at('story:' + k, 'story', t, d, 8); if (k !== 'tally') for (let i = 0; i < 3; i++) { const b = a0 + i * 2.09 + t; W.special.push({ id: `spot:${k}:${i}`, type: 'spot', x: q.x + Math.sin(b) * 58, z: q.z + Math.cos(b) * 58, r: 7 }); } }
 };
 // ---------- regions: big patches of land with their own shape, light and dead ----------
@@ -41,10 +41,10 @@ const FN1 = ['Low', 'Far', 'Third', 'Quiet', 'Split', 'Cold', 'Widow', 'Long', '
 W.cell = (cx, cz) => {
   const k = cx + ',' + cz; let p = W.cells.get(k); if (p !== undefined) return p;
   const x = (cx + .5 + (hash(cx, cz, 1) - .5) * .5) * CELL, z = (cz + .5 + (hash(cx, cz, 2) - .5) * .5) * CELL;
-  const lattice = (((cx + 2 * cz) % 4) + 4) % 4 === 0, r = hash(cx, cz, 3);
-  let type = lattice ? 'fire' : r < .28 ? 'nest' : r < .46 ? 'ruin' : r < .66 ? 'hollow' : r < .83 ? 'lost' : r < .94 ? 'elite' : null;
-  if (type && W.special.some(s => dist2(s.x, s.z, x, z) < (s.type === 'fire' ? 40 : s.type === 'spot' ? 24 : s.type === 'story' || s.type === 'well' ? 32 : 62))) type = null;
-  p = type ? { id: type + k, type, x, z, cx, cz, r: type === 'nest' ? 13 : type === 'elite' || type === 'hollow' ? 12 : 9, name: FN1[hash(cx, cz, 4) * FN1.length | 0] + ' ' + FN2[hash(cx, cz, 5) * FN2.length | 0] } : null;
+  const r2 = hash(cx, cz, 7), lattice = (((cx + 2 * cz) % 4) + 4) % 4 === 0, r = hash(cx, cz, 3);
+  let type = lattice ? 'fire' : r < .28 ? 'nest' : r < .46 ? 'ruin' : r < .66 ? 'hollow' : r < .83 ? 'lost' : r < .94 ? 'elite' : null; if (type !== 'fire' && type !== 'lost' && type !== 'hollow') { if (r2 < .19) type = 'roost'; else if (r2 > .79) type = 'camp'; else if ((((cx + 2 * cz) % 4) + 4) % 4 === 2 && r2 < .5) type = 'fire'; }
+  if (type && W.special.some(s => s.id !== 'camp' && dist2(s.x, s.z, x, z) < (s.type === 'fire' ? 40 : s.type === 'spot' ? 24 : s.type === 'story' || s.type === 'well' || s.type === 'ferry' || s.type === 'roost' ? 32 : 62))) type = null;
+  p = type ? { id: type + k, type, x, z, cx, cz, r: type === 'nest' || type === 'camp' ? 12 : type === 'elite' || type === 'hollow' ? 12 : 9, name: FN1[hash(cx, cz, 4) * FN1.length | 0] + ' ' + FN2[hash(cx, cz, 5) * FN2.length | 0] } : null;
   if (p && type === 'fire') p.npc = hash(cx, cz, 6) < .6;
   W.cells.set(k, p); return p;
 };
@@ -53,7 +53,7 @@ W.near = (x, z, rad = 1) => {
   for (let i = -rad; i <= rad; i++) for (let j = -rad; j <= rad; j++) { const p = W.cell(cx + i, cz + j); if (p) o.push(p); }
   for (const s of W.special) if (dist2(s.x, s.z, x, z) < CELL * (rad + 1)) o.push(s); return o;
 };
-W.find = id => id.startsWith('well:') ? G.wellPoi(+id.slice(5)) : W.special.find(s => s.id === id) || (() => { const m = id.match(/^([a-z]+)(-?\d+),(-?\d+)$/); return m ? W.cell(+m[2], +m[3]) : null; })();
+W.find = id => id === 'house' ? { id: 'house', type: 'house', house: 1, x: 7777, z: 3331, name: 'The House Below' } : id.startsWith('well:') ? G.wellPoi(+id.slice(5)) : W.special.find(s => s.id === id) || (() => { const m = id.match(/^([a-z]+)(-?\d+),(-?\d+)$/); return m ? W.cell(+m[2], +m[3]) : null; })();
 const raw = (x, z) => {
   const b = noise(x / 74, z / 74, 20), m = noise(x / 29, z / 29, 21), h = b * 15 + m * 4.5 + noise(x / 10, z / 10, 22) * .8 - 9, r = W.region(x, z); if (r.k === 'wood' || r.w <= 0) return h; let t = h;
   if (r.k === 'bog') t = BOG + Math.max(0, m - .44) * 7 + Math.max(0, b - .6) * 5;
@@ -135,7 +135,7 @@ W.init = scene => {
   W.pool = {}; const mk = (n, geo, mat, max) => { const m = new THREE.InstancedMesh(geo, mat, max); m.frustumCulled = false; m.count = 0; scene.add(m); W.pool[n] = m; };
   for (let i = 0; i < 4; i++) { mk('t' + i, buildTree(.13 + i * .21, false), W.mat, 60); mk('l' + i, buildTree(.13 + i * .21, true), W.mat, 260); }
   mk('bigcoral', buildCoral(true), W.soft, 260); mk('reed', (() => { const g = new Geo(); finger(g, V(0, -.6, 0), V(.12, 1, .05), 4.2, .2, false, .8); return g.done(); })(), W.mat, 260); mk('slab', (() => { const g = new Geo(), s = new THREE.CylinderGeometry(.35, 1, 5, 5, 4), p = s.attributes.position; for (let i = 0; i < p.count; i++) { const k = .8 + .4 * hash(p.getX(i) * 40, p.getY(i) * 7 + p.getZ(i) * 60, 4); p.setXYZ(i, p.getX(i) * k + p.getY(i) * .1, p.getY(i) + 2, p.getZ(i) * k * .5); } s.computeVertexNormals(); g.add(s, null, .02); return g.done(); })(), W.mat, 260);
-  mk('coral', buildCoral(false), W.soft, 500); mk('star', buildStar(), W.soft, 1100); mk('rock', buildRock(), W.mat, 400);
+  mk('herb', (() => { const g = new Geo(); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; g.tube([V(0, 0, 0), V(Math.cos(a) * .1, .3, Math.sin(a) * .1), V(Math.cos(a) * .32, .52, Math.sin(a) * .32)], f => .04 * (1.1 - f * .5), f => .3 + f, 4); g.add(new THREE.SphereGeometry(.075, 6, 5), G.xf(Math.cos(a) * .32, .54, Math.sin(a) * .32), 1.9); } return g.done(); })(), W.soft, 200); mk('coral', buildCoral(false), W.soft, 500); mk('star', buildStar(), W.soft, 1100); mk('rock', buildRock(), W.mat, 400);
   W.geo = { head0: (() => { const g = new Geo(); addHead(g, G.xf(0, 0, 0), .8, 'eyes'); return g.done(); })(), head1: (() => { const g = new Geo(); addHead(g, G.xf(0, 0, 0), .8, 'mouth'); return g.done(); })(), head2: (() => { const g = new Geo(); addHead(g, G.xf(0, 0, 0), .8, 'three'); return g.done(); })(),
     hole: (() => { const g = new Geo(); g.add(new THREE.CircleGeometry(1, 20), G.xf(0, 1.5, .1, 0, 0, 0, 1.25, 1.9, 1), 0); g.add(new THREE.TorusGeometry(1, .13, 7, 26), G.xf(0, 1.5, .1, 0, 0, 0, 1.3, 1.95, 1.4), 1.25); for (let i = 0; i < 11; i++) { const a = i / 10 * Math.PI; g.add(new THREE.ConeGeometry(.09, .55, 5), G.xf(Math.cos(a) * 1.12, 1.5 + Math.sin(a) * 1.7, .2, 0, 0, a + Math.PI / 2, 1), 1); } return g.done(); })(), fire: buildCoral(true), coral: buildCoral(false), wreck: W.wreck(), big: buildTree(.42, false, true), post: (() => { const g = new Geo(); finger(g, V(0, -1, 0), V(.1, 1, 0), 6, .55, false); return g.done(); })() };
   // sky and moon
@@ -150,12 +150,12 @@ W.init = scene => {
 };
 
 W.chunk = (cx, cz) => {
-  const N = 20, c = { cx, cz, x: cx * CH, z: cz * CH, items: [], col: [], spawns: [], vents: [], reg: W.region(cx * CH + CH / 2, cz * CH + CH / 2).k }, near = W.near(c.x + CH / 2, c.z + CH / 2);
+  const N = 20, c = { cx, cz, x: cx * CH, z: cz * CH, items: [], col: [], spawns: [], vents: [], herbs: [], reg: W.region(cx * CH + CH / 2, cz * CH + CH / 2).k }, near = W.near(c.x + CH / 2, c.z + CH / 2);
   const g = new THREE.BufferGeometry(), P = [], H = [], Ix = [];
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
     const x = c.x + i / N * CH, z = c.z + j / N * CH; P.push(x, W.h(x, z, near), z);
     const v = noise(x / 7, z / 7, 30), s = noise(x / 19, z / 19, 31); let h = Math.max(0, 1 - Math.abs(v - .5) * 16) * (s > .5 ? .5 : .12);
-    for (const p of near) if (p.type === 'nest' || p.type === 'boss' || p.type === 'fire') h += .4 * clamp(1 - dist2(p.x, p.z, x, z) / (p.r * 1.1), 0, 1); const R = W.region(x, z); if (R.k === 'coral') h += .3 * R.w * noise(x / 5, z / 5, 33); if (R.k === 'slate') h *= 1 - .8 * R.w; if (R.k === 'bog' && Math.abs(P[P.length - 2] - BOG) < .12) h = -1; H.push(h);
+    for (const p of near) if (p.type === 'nest' || p.type === 'boss' || p.type === 'fire' && p.id !== 'camp') h += .4 * clamp(1 - dist2(p.x, p.z, x, z) / (p.r * 1.1), 0, 1); const R = W.region(x, z); if (R.k === 'coral') h += .3 * R.w * noise(x / 5, z / 5, 33); if (R.k === 'slate') h *= 1 - .8 * R.w; if (R.k === 'bog' && Math.abs(P[P.length - 2] - BOG) < .12) h = -1; if (near.some(p => p.type === 'ferry' && dist2(p.x, p.z, x, z) < 9 && dist2(p.x, p.z, x, z) > 2.6)) h = -1; H.push(h);
   }
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i; Ix.push(a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('heat', new THREE.Float32BufferAttribute(H, 1)); g.setIndex(Ix);
@@ -165,10 +165,11 @@ W.chunk = (cx, cz) => {
   const r = rngFrom(hash(cx, cz, 9)), clear = (x, z, m) => near.every(p => dist2(p.x, p.z, x, z) > p.r + m);
   const put = (k, n, m, s0, s1, col) => { for (let i = 0; i < n; i++) { const x = c.x + r() * CH, z = c.z + r() * CH, s = s0 + r() * (s1 - s0), a = r() * TAU, v = r(); if (!clear(x, z, m)) continue; if (k === 't' && c.items.some(o => o.k === 't' && dist2(o.x, o.z, x, z) < 9)) continue; c.items.push({ k, x, z, y: W.h(x, z, near), s, a, v }); if (col) c.col.push({ x, z, r: col * s }); } };
   const RG = c.reg, dens = noise(cx * .37, cz * .37, 40);
-  if (RG === 'wood') { put('t', 1 + dens * 5 | 0, 5, .75, 1.55, 1.75); put('rock', 3, 1, .4, 1.5, .8); put('coral', 4, -4, .6, 1.5, 0); put('star', 9, -8, .7, 1.7, 0); }
+  if (RG === 'wood') { put('t', dens < .36 ? r() * 1.4 | 0 : dens * 7.4 - 1 | 0, 5, .75, 1.55, 1.75); put('rock', 3, 1, .4, 1.5, .8); put('coral', 4, -4, .6, 1.5, 0); put('star', 9, -8, .7, 1.7, 0); }
   if (RG === 'coral') { put('t', dens * 2 | 0, 5, .6, 1, 1.75); put('bigcoral', 6, 1, 1, 2.6, .45); put('coral', 12, -4, .9, 2.2, 0); put('rock', 3, 1, .5, 1.6, .8); for (let i = 0; i < 3; i++) { const x = c.x + r() * CH, z = c.z + r() * CH; if (clear(x, z, 1)) c.vents.push({ x, z, t: r() * 4 }); } }
   if (RG === 'bog') { put('t', dens * 2.4 | 0, 5, .55, .9, 1.75); put('reed', 7, -2, .5, 1.3, .22); put('star', 5, -8, .7, 1.4, 0); }
   if (RG === 'slate') { put('slab', 5, 2, .6, 2, .75); put('rock', 6, 1, .5, 2.4, .8); put('star', 2, -8, .6, 1, 0); }
+  for (let i = 0; i < 3; i++) { const x = c.x + r() * CH, z = c.z + r() * CH, q = r(); if (q < .72 && clear(x, z, -3)) c.herbs.push({ x, z, y: W.h(x, z, near), id: `h${cx},${cz},${i}`, k: { wood: q < .6 ? 'petal' : 'moss', coral: q < .58 ? 'coral' : 'petal', bog: q < .6 ? 'moss' : 'petal', slate: q < .5 ? 'dust' : 'petal' }[RG] }); }
   const T = W.tier(c.x, c.z), n = (r() * 2.2 + Math.min(1.3, T * .25)) | 0;
   for (let i = 0; i < n; i++) { const x = c.x + r() * CH, z = c.z + r() * CH, w = r(), v = r(); if (!clear(x, z, 9) || Math.hypot(x, z) < 38) continue; c.spawns.push({ id: `${cx},${cz},${i}`, x, z, type: pickType(w, T, RG), sleep: v < .5, elite: false }); }
   for (const s of c.spawns) if (s.type === 'hanger') { const t = c.items.find(o => o.k === 't' && dist2(o.x, o.z, s.x, s.z) < 26); if (t) { const a = r() * TAU, q = 1.75 * t.s + 2.4; s.x = t.x + Math.cos(a) * q; s.z = t.z + Math.sin(a) * q; } else s.type = 'still'; }
@@ -183,6 +184,7 @@ W.fill = (px, pz) => {
     const d = dist2(o.x, o.z, px, pz); let m; if (o.k === 't') m = p[(d < 62 ? 't' : 'l') + (o.v * 4 | 0)]; else { if (d > (o.k === 'rock' || o.k === 'slab' || o.k === 'bigcoral' ? 135 : 72)) continue; m = p[o.k]; }
     if (m.count >= m.instanceMatrix.count) continue; e.set(0, o.a, 0); q.setFromEuler(e); M4.compose(V(o.x, o.y - .1, o.z), q, V(o.s, o.s, o.s)); m.setMatrixAt(m.count++, M4);
   }
+  for (const c of W.chunks.values()) for (const h of c.herbs) { if (G.picked?.has(h.id) || dist2(h.x, h.z, px, pz) > 62 || p.herb.count > 198) continue; q.identity(); M4.compose(V(h.x, h.y, h.z), q, V(1.15, 1.15, 1.15)); p.herb.setMatrixAt(p.herb.count++, M4); }
   for (const k in p) p[k].instanceMatrix.needsUpdate = true;
 };
 W.update = (px, pz, all) => {
