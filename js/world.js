@@ -8,7 +8,7 @@ W.reset = () => {
   for (const c of W.chunks.values()) { G.scene.remove(c.mesh); c.mesh.geometry.dispose(); }
   for (const p of W.live.values()) G.scene.remove(p.g);
   W.chunks.clear(); W.sites.clear(); W.cells.clear(); W.live.clear(); W.special = []; W.cc = null;
-  const a0 = hash(1, 2, 77) * TAU, dir = hash(3, 1, 77) < .5 ? 1 : -1;
+  const a0 = W.a0 = hash(1, 2, 77) * TAU, dir = hash(3, 1, 77) < .5 ? 1 : -1;
   W.special.push({ id: 'start', type: 'start', x: 0, z: 0, r: 20 });
   G.BOSSES.forEach((b, i) => {
     if (b.home) return; const a = a0 + dir * i * 2.1 + (hash(i, 5, 77) - .5) * .5, d = [215, 350, 500][i], x = Math.sin(a) * d, z = Math.cos(a) * d;
@@ -16,6 +16,8 @@ W.reset = () => {
     if (i === 0) W.special.push({ id: 'hollow0', type: 'hollow', x: Math.sin(a + dir * .7) * 118, z: Math.cos(a + dir * .7) * 118, r: 12, name: 'The First Hollow' });
     W.special.push({ id: 'bfire' + i, type: 'fire', x: x - Math.sin(a) * 46, z: z - Math.cos(a) * 46, r: 9, name: b.fire });
   });
+  const at = (id, type, t, d, r) => { const a = a0 + dir * t, q = { id, type, x: Math.sin(a) * d, z: Math.cos(a) * d, r }; W.special.push(q); return q; }; at('well', 'well', 4.9, 84, 9);
+  for (const [k, t, d] of [['iris', 1.15, 172], ['odd', 3.25, 215], ['tally', 5.5, 150]]) { const q = at('story:' + k, 'story', t, d, 8); if (k !== 'tally') for (let i = 0; i < 3; i++) { const b = a0 + i * 2.09 + t; W.special.push({ id: `spot:${k}:${i}`, type: 'spot', x: q.x + Math.sin(b) * 58, z: q.z + Math.cos(b) * 58, r: 7 }); } }
 };
 // ---------- regions: big patches of land with their own shape, light and dead ----------
 const REG = G.REG = {
@@ -41,7 +43,7 @@ W.cell = (cx, cz) => {
   const x = (cx + .5 + (hash(cx, cz, 1) - .5) * .5) * CELL, z = (cz + .5 + (hash(cx, cz, 2) - .5) * .5) * CELL;
   const lattice = (((cx + 2 * cz) % 4) + 4) % 4 === 0, r = hash(cx, cz, 3);
   let type = lattice ? 'fire' : r < .28 ? 'nest' : r < .46 ? 'ruin' : r < .66 ? 'hollow' : r < .83 ? 'lost' : r < .94 ? 'elite' : null;
-  if (type && W.special.some(s => dist2(s.x, s.z, x, z) < (s.type === 'fire' ? 40 : 62))) type = null;
+  if (type && W.special.some(s => dist2(s.x, s.z, x, z) < (s.type === 'fire' ? 40 : s.type === 'spot' ? 24 : s.type === 'story' || s.type === 'well' ? 32 : 62))) type = null;
   p = type ? { id: type + k, type, x, z, cx, cz, r: type === 'nest' ? 13 : type === 'elite' || type === 'hollow' ? 12 : 9, name: FN1[hash(cx, cz, 4) * FN1.length | 0] + ' ' + FN2[hash(cx, cz, 5) * FN2.length | 0] } : null;
   if (p && type === 'fire') p.npc = hash(cx, cz, 6) < .6;
   W.cells.set(k, p); return p;
@@ -51,7 +53,7 @@ W.near = (x, z, rad = 1) => {
   for (let i = -rad; i <= rad; i++) for (let j = -rad; j <= rad; j++) { const p = W.cell(cx + i, cz + j); if (p) o.push(p); }
   for (const s of W.special) if (dist2(s.x, s.z, x, z) < CELL * (rad + 1)) o.push(s); return o;
 };
-W.find = id => W.special.find(s => s.id === id) || (() => { const m = id.match(/^([a-z]+)(-?\d+),(-?\d+)$/); return m ? W.cell(+m[2], +m[3]) : null; })();
+W.find = id => id.startsWith('well:') ? G.wellPoi(+id.slice(5)) : W.special.find(s => s.id === id) || (() => { const m = id.match(/^([a-z]+)(-?\d+),(-?\d+)$/); return m ? W.cell(+m[2], +m[3]) : null; })();
 const raw = (x, z) => {
   const b = noise(x / 74, z / 74, 20), m = noise(x / 29, z / 29, 21), h = b * 15 + m * 4.5 + noise(x / 10, z / 10, 22) * .8 - 9, r = W.region(x, z); if (r.k === 'wood' || r.w <= 0) return h; let t = h;
   if (r.k === 'bog') t = BOG + Math.max(0, m - .44) * 7 + Math.max(0, b - .6) * 5;

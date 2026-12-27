@@ -4,9 +4,14 @@ A third-person souls-like that runs in the browser, built from one picture (`pic
 
 You crashed in a wood where the trees are hands, and three of them are holding down the moon. Make them let go, then get back to the wreck.
 
-- Four regions, each with its own ground, hazards and undead
-- Hollows: dungeons inside the great trees, with keys, traps, shortcuts and a boss at the bottom
-- Builds: three skill trees (Grip, Sleight, Cinder), 9 active skills, 18 destinies that open depending on how you split your points, 9 weapons and 7 coats
+- Four regions, each with its own ground, hazards, undead and music
+- Hollows: dungeons inside the great trees, with keys, traps, shortcuts, a hidden room and a boss. The Well goes down for as long as you can
+- Builds: three skill trees, 9 active skills, 18 destinies, 9 weapons with their own combos, running attacks and arts
+- Random loot in four rarities, sets, and nine one-of-a-kind weapons
+- A home fire that fills with the people you free: a smith, a merchant, a mapmaker and a brewer
+- The other pilot, who hunts you across the run
+- Ambushes, a peddler, a walking giant, a red moon, and a hand to ride
+- Three longer stories with choices, and four endings
 
 ## Run it
 
@@ -23,7 +28,10 @@ Then open http://localhost:8000. Needs WebGL 2 and an internet connection for th
 - `js/world.js`: terrain, trees, where places go
 - `js/actors.js`: player, enemies, bosses, projectiles
 - `js/builds.js`: skills, destinies, coats
-- `js/dungeon.js`: hollows
+- `js/dungeon.js`: hollows and the Well
+- `js/loot.js`: items, sets, named weapons, weapon arts
+- `js/people.js`: home fire, stories, the other pilot, events, opening, endings
+- `js/music.js`: region and boss music
 - `js/game.js`: saves, quests, bosses, camera, main loop
 - `js/ui.js`: HUD, menus, dialogue
 - `js/moon.js`: the moon, cut from the picture

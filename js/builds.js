@@ -67,13 +67,13 @@ const B = G.build = {
   open(id) { const p = this.spent(), q = DEST[id].q; return p.grip >= q[0] && p.sleight >= q[1] && p.cinder >= q[2]; },
   calc() { // add up everything the player has on
     const M = { melee: 0, skill: 0, hp: 0, sta: 0, will: 0, dr: 0, crit: 0, spd: 0, bleed: 0, burn: 0, stance: 0, block: 0, roll: 0, feed: 0, regen: 0, leech: 0, embers: 0, back: 0, armor: 0, blink: 0 }, s = G.save, add = (fx, k) => { for (const a in fx) M[a] += fx[a] * k; };
-    for (const k in s.sk) if (SK[k]?.fx) add(SK[k].fx, s.sk[k]); if (!DEST[s.dest] || !this.open(s.dest)) s.dest = 'nobody'; add(DEST[s.dest].fx, 1); add(COAT[s.coat].fx, 1); M.dr = Math.min(.55, M.dr); M.roll = Math.min(.6, M.roll); M.block = Math.min(.7, M.block); M.wt = COAT[s.coat].wt; M.pts = this.spent(); G.M = M; if (G.player) { G.player.rig.dress?.(s.coat); G.player.hp = Math.min(G.player.hp, G.player.maxHp); } return M;
+    for (const k in s.sk) if (SK[k]?.fx) add(SK[k].fx, s.sk[k]); if (!DEST[s.dest] || !this.open(s.dest)) s.dest = 'nobody'; add(DEST[s.dest].fx, 1); const co = COAT[G.it(s.coat)?.k || 'flight']; add(co.fx, 1); for (const i of G.worn()) add(i.af, 1); const sc = G.setCount(); for (const k in sc) { if (sc[k] >= 2) add(SETS[k].two, 1); if (sc[k] >= 3) add(SETS[k].three, 1); } M.dr = Math.min(.55, M.dr); M.roll = Math.min(.6, M.roll); M.block = Math.min(.7, M.block); M.wt = co.wt; M.pts = this.spent(); G.M = M; if (G.player) { G.player.rig.dress?.(G.it(s.coat)?.k || 'flight'); G.player.hp = Math.min(G.player.hp, G.player.maxHp); } return M;
   },
   learn(k) { const s = G.save; if (!this.can(k)) return false; const was = Object.keys(DEST).filter(d => this.open(d)); s.sk[k] = (s.sk[k] || 0) + 1; if (SK[k].act && !s.slots.includes(k)) { const i = s.slots.indexOf(null); if (i >= 0) s.slots[i] = k; } this.calc(); const now = Object.keys(DEST).find(d => this.open(d) && !was.includes(d)); if (now) { if (s.dest === 'nobody' || was.length === 1) { s.dest = now; this.calc(); } G.ui.toast(`New destiny: ${DEST[now].n}`); G.snd.play('quest'); } return true; },
   forgetCost: () => Math.round(40 + G.save.lvl * 22),
   forget() { const s = G.save; s.sk = {}; s.slots = [null, null, null, null]; s.dest = 'nobody'; this.calc(); },
   convert(s) { // saves from v1 had life, breath and might
-    if (s.st) { s.lvl = s.st.life + s.st.breath + s.st.might; delete s.st; } if (s.lvl === undefined) s.lvl = 0; if (s.weapon === s.off || !s.off) s.off = s.weapons.find(w => w !== s.weapon) || null; return s;
+    if (s.st) { s.lvl = s.st.life + s.st.breath + s.st.might; delete s.st; } if (s.lvl === undefined) s.lvl = 0; G.convertItems(s); if (s.weapon === s.off || !s.off) s.off = s.items.find(i => i.t === 'w' && i.id !== s.weapon)?.id || null; if (s.tut === undefined) s.tut = 9; if (!s.home) { s.home = []; for (const n of Object.values(s.npc)) if (n.n) s.home.push({ n: n.n, role: ORDER.find(q => !s.home.some(h => h.role === q)) || '' }); } return s;
   }
 };
 
@@ -82,7 +82,7 @@ G.aoe = (x, z, r, d, po, o = {}) => { for (const t of G.targets()) if (dist2(t.x
 G.dot = (e, k, total, sec) => { if (!e.alive) return; const n = total * (k === 'burn' ? 1 + G.M.burn : 1) / sec; e.dots = e.dots || {}; const o = e.dots[k]; e.dots[k] = { d: Math.max(n, o ? o.d : 0), t: sec }; };
 G.dots = dt => { for (const e of G.enemies) if (e.dots && e.alive) { let d = 0; for (const k in e.dots) { const o = e.dots[k]; o.t -= dt; d += o.d * dt; if (o.t <= 0) delete e.dots[k]; else if (Math.random() < dt * 9) FX.emit(e.x, e.y + 1.1 * (e.s || 1), e.z, 1, k === 'burn' ? { v: .7, up: 1.6, g: -1, l: .8, r: .7, s: .09 } : { v: .5, up: 0, g: 9, l: .6, c: [.6, .03, .02], s: .08 }); } if (d) { e.show = e.dt = G.time; e.dn = (e.dn || 0) + d; if (e.hp - d <= 0) e.hurt(d + 1, 0, G.player, 1, 'dot'); else e.hp -= d; } } };
 const rank = k => G.save.sk[k] || 0, up = (k, a) => 1 + a * (rank(k) - 1);
-const spell = m => (24 + G.save.lvl * 1.5 + (G.save.up[G.save.weapon] || 0) * 2.5) * m * (1 + G.M.skill + G.M.pts.cinder * .015);
+const spell = m => (24 + G.save.lvl * 1.5 + (G.held()?.up || 0) * 2.5) * m * (1 + G.M.skill + G.M.pts.cinder * .015);
 const foe = (p, far) => p.lockT || G.targets().filter(t => dist2(t.x, t.z, p.x, p.z) < far && Math.abs(angDiff(G.cam.yaw, Math.atan2(t.x - p.x, t.z - p.z))) < 1).sort((a, b) => dist2(a.x, a.z, p.x, p.z) - dist2(b.x, b.z, p.x, p.z))[0];
 // an = body animation, w/r = wind-up and recovery seconds, go = the effect
 const ACT = G.ACT = {
